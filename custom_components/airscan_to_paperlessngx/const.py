@@ -30,6 +30,7 @@ SCAN_SETTINGS_XML = """<?xml version="1.0" encoding="UTF-8"?>
   <pwg:Version>2.63</pwg:Version>
   <scan:Intent>Document</scan:Intent>
   <pwg:InputSource>Platen</pwg:InputSource>
+  <pwg:ContentType>TextAndPhoto</pwg:ContentType>
   <scan:ColorMode>RGB24</scan:ColorMode>
   <scan:XResolution>300</scan:XResolution>
   <scan:YResolution>300</scan:YResolution>

@@ -6,8 +6,14 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.const import CONF_API_KEY
+from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .const import (
@@ -26,6 +32,12 @@ class AirScanToPaperlessConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for AirScan to Paperless-ngx."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        """Create the options flow for AirScan to Paperless-ngx."""
+        return AirScanOptionsFlowHandler(config_entry)
 
     async def async_step_user(
             self, user_input: dict[str, Any] | None = None
@@ -82,6 +94,74 @@ class AirScanToPaperlessConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="user",
+            data_schema=schema,
+            errors=errors,
+        )
+
+
+class AirScanOptionsFlowHandler(OptionsFlow):
+    """Handle options flow for AirScan to Paperless-ngx."""
+
+    def __init__(self, config_entry: ConfigEntry) -> None:
+        """Initialize options flow."""
+        self.config_entry = config_entry
+
+    async def async_step_init(
+            self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Manage the options."""
+        errors: dict[str, str] = {}
+        current_data = self.config_entry.data
+
+        if user_input is not None:
+            api_key = user_input[CONF_API_KEY].strip()
+            port = int(user_input[CONF_PAPERLESS_PORT])
+
+            if not api_key:
+                errors[CONF_API_KEY] = "invalid_api_key"
+            elif port < 1 or port > 65535:
+                errors[CONF_PAPERLESS_PORT] = "invalid_port"
+            else:
+                updated_data = {
+                    **current_data,
+                    CONF_API_KEY: api_key,
+                    CONF_PAPERLESS_PORT: port,
+                    CONF_PAPERLESS_SSL: bool(user_input[CONF_PAPERLESS_SSL]),
+                }
+                self.hass.config_entries.async_update_entry(
+                    self.config_entry,
+                    data=updated_data,
+                )
+                await self.hass.config_entries.async_reload(self.config_entry.entry_id)
+                return self.async_create_entry(title="", data={})
+
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_API_KEY,
+                    default=current_data.get(CONF_API_KEY, ""),
+                ): selector.TextSelector(
+                    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                ),
+                vol.Optional(
+                    CONF_PAPERLESS_PORT,
+                    default=current_data.get(CONF_PAPERLESS_PORT, DEFAULT_PAPERLESS_PORT),
+                ): selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=1,
+                        max=65535,
+                        mode=selector.NumberSelectorMode.BOX,
+                    )
+                ),
+                vol.Optional(
+                    CONF_PAPERLESS_SSL,
+                    default=current_data.get(CONF_PAPERLESS_SSL, DEFAULT_PAPERLESS_SSL),
+                ): selector.BooleanSelector(),
+            }
+        )
+
+        return self.async_show_form(
+            step_id="init",
             data_schema=schema,
             errors=errors,
         )

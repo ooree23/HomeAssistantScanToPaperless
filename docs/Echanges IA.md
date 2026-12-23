@@ -75,3 +75,6 @@ Voici les paramètres exacts relevés dans la réponse XML pour configurer vos r
 </scan:ScanSettings>
 
 *Vérification :* Envoyez ce XML avec l’en-tête `Content-Type: application/xml` vers `[[http://NPIFC6D80.local/eSCL/ScanJobs](http://NPIFC6D80.local/eSCL/ScanJobs)](http://NPIFC6D80.local/eSCL/ScanJobs%5D(http://NPIFC6D80.local/eSCL/ScanJobs))` (ou l’IP de l’imprimante) : la vitre doit se déplacer et le serveur doit répondre en `201 Created` avec l’URL du job dans l’en-tête `Location`.
+
+
+> http://npifc6d80.local/eSCL/ScannerStatus

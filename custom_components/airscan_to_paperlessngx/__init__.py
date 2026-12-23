@@ -12,6 +12,8 @@ from homeassistant.helpers import device_registry as dr
 
 import aiohttp
 import voluptuous as vol
+import asyncio
+from urllib.parse import urlparse
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_API_KEY, Platform
@@ -242,9 +244,99 @@ class ScanToPaperlessRuntime:
         await self._save_counters()
         self._notify_state_changed()
 
+    async def _async_get_scanner_status_xml(self, base_url: str) -> ET.Element:
+        """Fetch and parse /eSCL/ScannerStatus XML."""
+        status_url = f"{base_url}/eSCL/ScannerStatus"
+        async with self.session.get(
+                status_url, timeout=aiohttp.ClientTimeout(total=10)
+        ) as resp:
+            if resp.status != 200:
+                body = await resp.text()
+                raise HomeAssistantError(
+                    f"Erreur eSCL ({resp.status}) sur ScannerStatus : {body[:200]}"
+                )
+            xml_text = await resp.text()
+            return ET.fromstring(xml_text)
+
+    def _extract_scanner_state(self, status_root: ET.Element) -> str | None:
+        """Extract top-level scanner state (e.g., Idle, Processing)."""
+        # Souvent <pwg:State> directement sous <scan:ScannerStatus>
+        for child in status_root:
+            if child.tag.endswith("State") and child.text:
+                return child.text.strip()
+        return None
+
+    def _extract_job_state(self, status_root: ET.Element, job_id: str) -> str | None:
+        """Find JobState for a specific JobId or JobUri matching job_id."""
+        for elem in status_root.iter():
+            if elem.tag.endswith("JobInfo"):
+                current_id: str | None = None
+                job_state: str | None = None
+                for sub in elem.iter():
+                    if not sub.text:
+                        continue
+                    val = sub.text.strip()
+                    if sub.tag.endswith("JobId"):
+                        current_id = val
+                    elif sub.tag.endswith("JobUri") and current_id is None:
+                        current_id = val.rstrip("/").split("/")[-1]
+                    elif sub.tag.endswith("JobState"):
+                        job_state = val
+                if current_id == job_id:
+                    return job_state
+        return None
+
+    def _extract_job_info(self, status_root: ET.Element, job_id: str) -> dict[str, str | int | None]:
+        """Extract JobState and ImagesCompleted for a specific JobUuid or JobUri."""
+        for elem in status_root.iter():
+            if elem.tag.endswith("JobInfo"):
+                current_id: str | None = None
+                job_state: str | None = None
+                images_completed: int | None = None
+                for sub in elem.iter():
+                    if not sub.text:
+                        continue
+                    val = sub.text.strip()
+                    if sub.tag.endswith("JobUuid") or sub.tag.endswith("JobId"):
+                        current_id = val
+                    elif sub.tag.endswith("JobUri") and current_id is None:
+                        current_id = val.rstrip("/").split("/")[-1]
+                    elif sub.tag.endswith("JobState"):
+                        job_state = val
+                    elif sub.tag.endswith("ImagesCompleted"):
+                        try:
+                            images_completed = int(val)
+                        except ValueError:
+                            pass
+                if current_id == job_id:
+                    return {
+                        "state": job_state,
+                        "images_completed": images_completed,
+                    }
+        return {"state": None, "images_completed": None}
+
+    async def _wait_for_scanner_idle(self, base_url: str, timeout_s: float = 60.0) -> None:
+        """Wait until eSCL scanner state is Idle."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout_s
+        while True:
+            root = await self._async_get_scanner_status_xml(base_url)
+            state = self._extract_scanner_state(root)
+            if state == "Idle":
+                return
+            if loop.time() >= deadline:
+                raise HomeAssistantError(
+                    f"Le scanner n'est pas revenu à l'état Idle dans les temps (état actuel : {state or 'inconnu'})."
+                )
+            await asyncio.sleep(1.0)
+
     async def _async_escl_scan_pdf(self, printer_ip: str) -> bytes:
         """Trigger eSCL ScanJob on HP scanner and fetch PDF bytes."""
         base_url = f"http://{printer_ip}"
+
+        """ get eSCL/ScannerStatus -> attendre qu'il soit en idle"""
+        await self._wait_for_scanner_idle(base_url)
+
         create_url = f"{base_url}/eSCL/ScanJobs"
 
         try:
@@ -266,6 +358,51 @@ class ScanToPaperlessRuntime:
         if not location:
             raise HomeAssistantError("L'imprimante n'a pas renvoyé d'en-tête Location pour le scan.")
 
+        """ récupérer aussi le jobID"""
+        if location.startswith("http://") or location.startswith("https://"):
+            job_url = location.rstrip("/")
+        else:
+            job_url = f"{base_url}/{location.lstrip('/')}".rstrip("/")
+        job_id = urlparse(job_url).path.rstrip("/").split("/")[-1]
+        if not job_id:
+            raise HomeAssistantError(f"Impossible d'extraire le job_id depuis Location : {location}")
+
+        """ get eSCL/ScannerStatus jusqu'à ce que le job concerné soit en error, cancelled, ou completed"""
+        
+
+        """ get eSCL/ScannerStatus jusqu'à ce que la page soit disponible"""
+        loop = asyncio.get_running_loop()
+        job_deadline = loop.time() + 120.0
+        while True:
+            status_root = await self._async_get_scanner_status_xml(base_url)
+            job_info = self._extract_job_info(status_root, job_id)
+            job_state = job_info["state"]
+            images_completed = job_info["images_completed"]
+            _LOGGER.debug(
+                "Scan job %s -> state=%s, images_completed=%s",
+                job_id,
+                job_state,
+                images_completed,
+            )
+
+            if job_state in {"Canceled", "Cancelled", "Aborted"}:
+                raise HomeAssistantError(
+                    f"Le job de scan {job_id} s'est terminé avec l'état : {job_state}"
+                )
+
+            # Dès qu'une image est prête (ImagesCompleted >= 1) ou que le job est en Processing
+            # (et déjà présent dans ScannerStatus), on peut appeler NextDocument.
+            if (isinstance(images_completed, int) and images_completed >= 1) or job_state == "Processing":
+                break
+
+            if job_state == "Completed":
+                break
+
+            if loop.time() >= job_deadline:
+                raise HomeAssistantError(f"Timeout en attendant la préparation du job de scan {job_id}.")
+
+            await asyncio.sleep(0.5)
+
         if location.startswith("http://") or location.startswith("https://"):
             job_url = location.rstrip("/")
         else:
@@ -279,8 +416,9 @@ class ScanToPaperlessRuntime:
                     timeout=aiohttp.ClientTimeout(total=120),
             ) as doc_resp:
                 if doc_resp.status != 200:
+                    errorMessage = await doc_resp.text()
                     raise HomeAssistantError(
-                        f"Erreur eSCL ({doc_resp.status}) lors de la récupération du PDF."
+                        f"Erreur eSCL ({doc_resp.status}) lors de la récupération du PDF : {errorMessage}."
                     )
                 pdf_bytes = await doc_resp.read()
         except aiohttp.ClientError as err:
