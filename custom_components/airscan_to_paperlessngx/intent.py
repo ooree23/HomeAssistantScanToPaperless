@@ -69,14 +69,14 @@ class AirScanDocumentIntentHandler(intent.IntentHandler):
             )
         except HomeAssistantError as err:
             response = intent_obj.create_response()
-            response.async_set_speech(f"Le scan a échoué : {err}")
+            response.async_set_speech(f"Le scan n\'a pas été envoyé à Paperless NGX : {err}")
             return response
 
         response = intent_obj.create_response()
         if pages > 1:
             response.async_set_speech(
-                f"Le scan de {pages} pages est lancé et envoyé vers Paperless NGX."
+                f"Le scan de {pages} pages a été envoyé vers Paperless NGX."
             )
         else:
-            response.async_set_speech("Le scan est lancé et envoyé vers Paperless NGX.")
+            response.async_set_speech("La page scannée a été envoyée vers Paperless NGX.")
         return response
