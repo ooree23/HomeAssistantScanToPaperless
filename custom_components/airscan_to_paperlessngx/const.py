@@ -17,6 +17,7 @@ PENDING_DIR_NAME = "pending_scans"
 
 SERVICE_SCAN = "scan"
 SERVICE_RETRY_PENDING = "retry_pending"
+SERVICE_PARAM_PAGES = "pages"
 
 RETRY_INTERVAL = timedelta(minutes=5)
 STORAGE_VERSION = 1

@@ -3,5 +3,15 @@ intents:
   AirScanScanDocument:
     data:
       - sentences:
-          - "lance un scan [(de ce|du) document] [(vers|à) paperless] [NGX]"
-          - "(scanne|envoie) (mon|ce|le) document [(vers|à) paperless] [NGX]"
+        - "(lance | fais) un scan de {pages_count} (page | pages) [(vers | à) paperless] [NGX]"
+        - "(lance | fais) un scan [(de ce | du | de mon) (document | courrier | papier | de {pages_count} (page | pages))] [(vers | à) paperless] [NGX]"
+        - "(scanne|envoie) {pages_count} (page|pages) [(vers|à) paperless] [NGX]"
+        - "(scanne|envoie) (mon|un|ce|le) (document|courrier|papier) [(vers|à) paperless] [NGX]"
+        - "(scanne|envoie) (mon|un|ce|le) (document|courrier|papier) de {pages_count} (page|pages) [(vers|à) paperless] [NGX]"
+lists:
+  pages_count:
+    range:
+      type: "number" # number, percentage, or temperature
+      from: 0
+      to: 50
+      step: 1
