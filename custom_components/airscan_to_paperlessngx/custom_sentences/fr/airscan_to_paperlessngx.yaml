@@ -3,5 +3,8 @@ intents:
   AirScanScanDocument:
     data:
       - sentences:
-          - "lance un scan [(de ce|du) document] [(vers|à) paperless] [NGX]"
-          - "(scanne|envoie) (mon|ce|le) document [(vers|à) paperless] [NGX]"
+        - "lance un scan [(de ce|du) (document|courrier|papier)] [(vers|à) paperless] [NGX]"
+        - "(scanne|envoie) (mon|ce|le) (document|courrier|papier) [(vers|à) paperless] [NGX]"
+        - "(scanne|envoie) {pages} page[s] [(vers|à) paperless] [NGX]"
+        - "lance un scan de {pages} page[s] [(vers|à) paperless] [NGX]"
+        - "(scanne|envoie) (un|ce|le) (document|courrier|papier) de {pages} page[s] [(vers|à) paperless] [NGX]"

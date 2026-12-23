@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+from io import BytesIO
 import logging
 from urllib.parse import urlparse
 import xml.etree.ElementTree as ET
-
 
 import aiohttp
 
@@ -147,10 +147,7 @@ class EsclScannerClient:
             expected_min_images: int,
             timeout_s: float = 120.0,
     ) -> str | None:
-        """Wait until at least expected_min_images are ready or job is Completed.
-
-        Returns job_state, or None if job Completed with no new document available.
-        """
+        """Wait until at least expected_min_images are ready or job is Completed."""
         loop = asyncio.get_running_loop()
         deadline = loop.time() + timeout_s
         while True:
@@ -174,11 +171,12 @@ class EsclScannerClient:
                 return str(job_state) if job_state else None
 
             if job_state == "Completed":
-                # Selon les constructeurs, le dernier document peut encore être lisible ou non
                 return "Completed"
 
             if loop.time() >= deadline:
-                raise HomeAssistantError(f"Timeout en attendant la page {expected_min_images} du job {job_id}.")
+                raise HomeAssistantError(
+                    f"Timeout en attendant la page {expected_min_images} du job {job_id}."
+                )
 
             await asyncio.sleep(0.5)
 
@@ -197,6 +195,39 @@ class EsclScannerClient:
                 )
             return await resp.read()
 
+    @staticmethod
+    def _merge_pdf_sync(pdf_pages: list[bytes]) -> bytes:
+        """Synchronously merge PDF byte chunks into a single PDF."""
+        try:
+            from pypdf import PdfReader, PdfWriter  # type: ignore[import-not-found]
+        except ImportError as err:
+            raise HomeAssistantError(
+                "La fusion multi-pages PDF nécessite 'pypdf' dans l'environnement Home Assistant."
+            ) from err
+
+        writer = PdfWriter()
+        for page_bytes in pdf_pages:
+            reader = PdfReader(BytesIO(page_bytes))
+            for page in reader.pages:
+                writer.add_page(page)
+
+        output = BytesIO()
+        writer.write(output)
+        merged = output.getvalue()
+        if not merged.startswith(b"%PDF"):
+            raise HomeAssistantError("Le PDF fusionné généré est invalide.")
+        return merged
+
+    async def async_merge_pdf_pages(self, pdf_pages: list[bytes]) -> bytes:
+        """Merge multiple PDF byte blobs into a single PDF document."""
+        if not pdf_pages:
+            raise HomeAssistantError("Aucune page PDF à fusionner.")
+        if len(pdf_pages) == 1:
+            return pdf_pages[0]
+
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(None, self._merge_pdf_sync, pdf_pages)
+
     async def async_scan_pages(
             self,
             printer_ip: str,
@@ -205,12 +236,7 @@ class EsclScannerClient:
             inter_page_delay_s: float = 15.0,
             scan_xml: str = SCAN_SETTINGS_XML,
     ) -> list[bytes]:
-        """Scan 1 or more pages with an optional pause between pages.
-
-        Note: If max_pages > 1 and your scanner returns a separate PDF per
-        NextDocument call, you will need a PDF merger (e.g., pypdf) to combine
-        them into a single PDF for Paperless-ngx.
-        """
+        """Scan 1 or more pages with an optional pause between pages."""
         base_url = f"http://{printer_ip}"
         await self._wait_for_idle(base_url)
 
@@ -260,3 +286,21 @@ class EsclScannerClient:
                 pass
 
         return pages
+
+    async def async_scan_merged_pdf(
+            self,
+            printer_ip: str,
+            *,
+            max_pages: int = 1,
+            inter_page_delay_s: float = 15.0,
+            scan_xml: str = SCAN_SETTINGS_XML,
+    ) -> tuple[bytes, int]:
+        """Scan 1 or more pages and return (merged_pdf_bytes, pages_count)."""
+        pages = await self.async_scan_pages(
+            printer_ip,
+            max_pages=max_pages,
+            inter_page_delay_s=inter_page_delay_s,
+            scan_xml=scan_xml,
+        )
+        merged_pdf = await self.async_merge_pdf_pages(pages)
+        return merged_pdf, len(pages)

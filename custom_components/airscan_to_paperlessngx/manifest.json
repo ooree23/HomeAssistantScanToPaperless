@@ -8,5 +8,6 @@
   "documentation": "https://github.com/ooree23/HomeAssistantScanToPaperless",
   "integration_type": "hub",
   "iot_class": "local_polling",
+  "requirements": ["pypdf>=4.0.0"],
   "version": "0.0.1-dev"
 }

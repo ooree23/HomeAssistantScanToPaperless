@@ -201,7 +201,7 @@ class ScanToPaperlessRuntime:
 
         self._set_step(STEP_SCANNING)
         try:
-            scanned_pages = await self.scanner_client.async_scan_pages(
+            merged_pdf, pages_count = await self.scanner_client.async_scan_merged_pdf(
                 printer_ip,
                 max_pages=pages,
                 inter_page_delay_s=delay_seconds,
@@ -210,41 +210,42 @@ class ScanToPaperlessRuntime:
             self._set_step(STEP_IDLE)
             raise
 
-        self.total_scanned += len(scanned_pages)
+        self.total_scanned += pages_count
         await self._save_counters()
         self._notify_state_changed()
 
         server_ip = self._sync_paperless_ip()
+        if not server_ip:
+            self.paperless_client.save_pending_pdf(
+                merged_pdf, reason="paperless_ip_unavailable"
+            )
+            self._set_step(STEP_IDLE)
+            self._notify_state_changed()
+            raise HomeAssistantError(
+                "IP du serveur Paperless indisponible : le PDF a été mis en attente locale."
+            )
+
         self._set_step(STEP_UPLOADING)
         try:
-            for pdf_bytes in scanned_pages:
-                if not server_ip:
-                    self.paperless_client.save_pending_pdf(
-                        pdf_bytes, reason="paperless_ip_unavailable"
-                    )
-                    self._notify_state_changed()
-                    raise HomeAssistantError(
-                        "IP du serveur Paperless indisponible : le PDF a été mis en attente locale."
-                    )
-
-                sent = await self.paperless_client.async_upload_pdf(pdf_bytes)
-                if self.paperless_client.last_version:
-                    self.paperless_version = self.paperless_client.last_version
-
-                if not sent:
-                    self.paperless_client.save_pending_pdf(
-                        pdf_bytes, reason="paperless_upload_failed"
-                    )
-                    self._notify_state_changed()
-                    raise HomeAssistantError(
-                        "Échec de l'envoi vers Paperless-ngx : le PDF a été mis en attente locale."
-                    )
-
-                self.total_sent += 1
-                await self._save_counters()
-                self._notify_state_changed()
+            sent = await self.paperless_client.async_upload_pdf(merged_pdf)
         finally:
             self._set_step(STEP_IDLE)
+
+        if self.paperless_client.last_version:
+            self.paperless_version = self.paperless_client.last_version
+
+        if not sent:
+            self.paperless_client.save_pending_pdf(
+                merged_pdf, reason="paperless_upload_failed"
+            )
+            self._notify_state_changed()
+            raise HomeAssistantError(
+                "Échec de l'envoi vers Paperless-ngx : le PDF a été mis en attente locale."
+            )
+
+        self.total_sent += 1
+        await self._save_counters()
+        self._notify_state_changed()
 
     async def async_retry_pending(self) -> None:
         """Retry sending any locally queued PDFs to Paperless-ngx."""
