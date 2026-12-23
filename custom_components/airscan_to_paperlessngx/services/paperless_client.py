@@ -60,6 +60,27 @@ class PaperlessClient:
         """Return authorization headers for Paperless-ngx API."""
         return {"Authorization": f"Token {self.api_key}"}
 
+    async def async_fetch_version(self) -> str | None:
+        """Fetch Paperless-ngx version from X-Version header."""
+        base_url = self._base_url()
+        if not base_url:
+            return None
+
+        url = f"{base_url}/api/documents/?page_size=1"
+        try:
+            async with self._session.get(
+                    url,
+                    headers=self._auth_headers(),
+                    timeout=aiohttp.ClientTimeout(total=10),
+            ) as resp:
+                version = resp.headers.get("X-Version")
+                if version and version.strip():
+                    self.last_version = version.strip()
+                    return self.last_version
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("Impossible de lire la version Paperless (%s) : %s", url, err)
+        return None
+
     def extract_pdf_text(self, pdf_bytes: bytes) -> str:
         """Extract text layer from PDF bytes if pypdf is available."""
         if PdfReader is None:
