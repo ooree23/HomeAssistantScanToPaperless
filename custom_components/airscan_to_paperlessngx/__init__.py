@@ -435,10 +435,12 @@ class ScanToPaperlessRuntime:
                 pass
 
         if not pdf_bytes:
+            _LOGGER.debug('Le document est vide', preview)
             raise HomeAssistantError("Le document n'a pas pu être récupéré (vide).")
         elif not pdf_bytes.startswith(b"%PDF"):
             preview = pdf_bytes[:10]
-            raise HomeAssistantError("Le document récupéré n'est pas un PDF valide ({preview!r}).")
+            _LOGGER.debug('Le document ne semble pas commencer comme un PDF : %s (...)', preview)
+            raise HomeAssistantError("Le document récupéré n'est pas un PDF valide.")
 
         preview = pdf_bytes[:10].decode("utf-8", errors="replace")
         _LOGGER.debug('Received pdf %s (...)', preview)

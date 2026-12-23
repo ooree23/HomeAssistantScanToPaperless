@@ -26,7 +26,7 @@ STEP_SCANNING = "scan en cours"
 STEP_UPLOADING = "envoi vers paperless en cours"
 SCAN_SETTINGS_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <scan:ScanSettings xmlns:scan="http://schemas.hp.com/imaging/escl/2011/05/03"
-                   xmlns:pwg="http://www.pwg.org/schemas/2010/xmlschema">
+                   xmlns:pwg="http://www.pwg.org/schemas/2010/12/sm">
   <pwg:Version>2.63</pwg:Version>
   <scan:Intent>Document</scan:Intent>
   <pwg:InputSource>Platen</pwg:InputSource>
