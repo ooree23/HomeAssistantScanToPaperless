@@ -24,7 +24,7 @@ SENSOR_DESCRIPTIONS: tuple[AirScanSensorDescription, ...] = (
     AirScanSensorDescription(
         key="scanner_name",
         name="Scanner name",
-        icon="mdi:printer-pos",
+        icon="mdi:scanner",
         value_fn=lambda rt: rt.scanner_name,
     ),
     AirScanSensorDescription(

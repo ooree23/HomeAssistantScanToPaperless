@@ -9,6 +9,7 @@ import re
 import uuid
 import xml.etree.ElementTree as ET
 from homeassistant.helpers import device_registry as dr
+from .services.custom_sentences_installer import install_sentences
 
 import aiohttp
 import voluptuous as vol
@@ -526,6 +527,13 @@ class ScanToPaperlessRuntime:
 
 type AirScanConfigEntry = ConfigEntry[ScanToPaperlessRuntime]
 
+
+async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    """Set up component-level resources such as custom Assist sentences."""
+    domain_data = hass.data.setdefault(DOMAIN, {}).setdefault("global", {})
+    needs_restart = await hass.async_add_executor_job(install_sentences, hass)
+    domain_data["needs_restart"] = needs_restart
+    return True
 
 async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> bool:
     """Set up AirScan to Paperless-ngx from a config entry."""
