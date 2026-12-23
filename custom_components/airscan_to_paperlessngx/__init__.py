@@ -336,6 +336,7 @@ class ScanToPaperlessRuntime:
 
         """ get eSCL/ScannerStatus -> attendre qu'il soit en idle"""
         await self._wait_for_scanner_idle(base_url)
+        _LOGGER.debug("Scanner is idle : ready to scan !")
 
         create_url = f"{base_url}/eSCL/ScanJobs"
 
@@ -357,6 +358,7 @@ class ScanToPaperlessRuntime:
 
         if not location:
             raise HomeAssistantError("L'imprimante n'a pas renvoyé d'en-tête Location pour le scan.")
+        _LOGGER.debug("Le scan est demandé. Location = %s", location)
 
         """ récupérer aussi le jobID"""
         if location.startswith("http://") or location.startswith("https://"):
@@ -366,13 +368,12 @@ class ScanToPaperlessRuntime:
         job_id = urlparse(job_url).path.rstrip("/").split("/")[-1]
         if not job_id:
             raise HomeAssistantError(f"Impossible d'extraire le job_id depuis Location : {location}")
-
-        """ get eSCL/ScannerStatus jusqu'à ce que le job concerné soit en error, cancelled, ou completed"""
-        
+        _LOGGER.debug("ID du job = %s", job_id)
 
         """ get eSCL/ScannerStatus jusqu'à ce que la page soit disponible"""
         loop = asyncio.get_running_loop()
         job_deadline = loop.time() + 120.0
+        _LOGGER.debug("Attente du scan et que l'image soit prete à être téléchargée...")
         while True:
             status_root = await self._async_get_scanner_status_xml(base_url)
             job_info = self._extract_job_info(status_root, job_id)
@@ -386,6 +387,7 @@ class ScanToPaperlessRuntime:
             )
 
             if job_state in {"Canceled", "Cancelled", "Aborted"}:
+                _LOGGER.error("Job annulé prématurément : %s", job_state)
                 raise HomeAssistantError(
                     f"Le job de scan {job_id} s'est terminé avec l'état : {job_state}"
                 )
@@ -393,12 +395,14 @@ class ScanToPaperlessRuntime:
             # Dès qu'une image est prête (ImagesCompleted >= 1) ou que le job est en Processing
             # (et déjà présent dans ScannerStatus), on peut appeler NextDocument.
             if (isinstance(images_completed, int) and images_completed >= 1) or job_state == "Processing":
+                _LOGGER.debug("%s images est prêtes au téléchargement !", images_completed)
                 break
 
             if job_state == "Completed":
                 break
 
             if loop.time() >= job_deadline:
+                _LOGGER.debug("Timeout")
                 raise HomeAssistantError(f"Timeout en attendant la préparation du job de scan {job_id}.")
 
             await asyncio.sleep(0.5)
@@ -409,6 +413,7 @@ class ScanToPaperlessRuntime:
             job_url = f"{base_url}/{location.lstrip('/')}".rstrip("/")
 
         next_doc_url = f"{job_url}/NextDocument"
+        _LOGGER.debug("Récupération du document depuis %s", next_doc_url)
 
         try:
             async with self.session.get(
