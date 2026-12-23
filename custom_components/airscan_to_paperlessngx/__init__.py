@@ -392,9 +392,9 @@ class ScanToPaperlessRuntime:
                     f"Le job de scan {job_id} s'est terminé avec l'état : {job_state}"
                 )
 
-            # Dès qu'une image est prête (ImagesCompleted >= 1) ou que le job est en Processing
+            # Dès qu'une image est prête (ImagesCompleted >= 1) et que le job est en Processing
             # (et déjà présent dans ScannerStatus), on peut appeler NextDocument.
-            if (isinstance(images_completed, int) and images_completed >= 1) or job_state == "Processing":
+            if (isinstance(images_completed, int) and images_completed >= 1) and job_state == "Processing":
                 _LOGGER.debug("%s images est prêtes au téléchargement !", images_completed)
                 break
 
@@ -434,9 +434,14 @@ class ScanToPaperlessRuntime:
             except Exception:  # noqa: BLE001
                 pass
 
-        if not pdf_bytes or not pdf_bytes.startswith(b"%PDF"):
-            raise HomeAssistantError("Le document récupéré n'est pas un PDF valide.")
+        if not pdf_bytes:
+            raise HomeAssistantError("Le document n'a pas pu être récupéré (vide).")
+        elif not pdf_bytes.startswith(b"%PDF"):
+            preview = pdf_bytes[:10]
+            raise HomeAssistantError("Le document récupéré n'est pas un PDF valide ({preview!r}).")
 
+        preview = pdf_bytes[:10].decode("utf-8", errors="replace")
+        _LOGGER.debug('Received pdf %s (...)', preview)
         return pdf_bytes
 
     async def _async_send_to_paperless(self, server_ip: str, pdf_bytes: bytes) -> bool:

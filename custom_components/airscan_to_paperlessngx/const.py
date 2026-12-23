@@ -35,5 +35,6 @@ SCAN_SETTINGS_XML = """<?xml version="1.0" encoding="UTF-8"?>
   <scan:XResolution>300</scan:XResolution>
   <scan:YResolution>300</scan:YResolution>
   <pwg:DocumentFormat>application/pdf</pwg:DocumentFormat>
+  <scan:DocumentFormatExt>application/pdf</scan:DocumentFormatExt>
 </scan:ScanSettings>
 """
