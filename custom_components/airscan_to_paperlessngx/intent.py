@@ -11,8 +11,7 @@ from .const import DOMAIN, SERVICE_SCAN
 INTENT_SCAN_DOCUMENT = "AirScanScanDocument"
 
 
-@callback
-def async_setup_intents(hass: HomeAssistant) -> None:
+async def async_setup_intents(hass: HomeAssistant) -> None:
     """Register Assist intents for the integration."""
     intent.async_register(hass, AirScanDocumentIntentHandler())
 

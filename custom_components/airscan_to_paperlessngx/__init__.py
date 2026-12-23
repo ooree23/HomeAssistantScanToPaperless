@@ -70,6 +70,7 @@ class ScanToPaperlessRuntime:
     pending_dir: Path
     store: Store[dict[str, int]]
     scanner_name: str = "AirScanner (eSCL)"
+    printer_mac: str | None = None
     paperless_version: str = "inconnue"
     current_step: str = STEP_IDLE
     total_scanned: int = 0
@@ -101,7 +102,7 @@ class ScanToPaperlessRuntime:
         for attr in ("mac_address", "mac"):
             mac_val = state.attributes.get(attr)
             if isinstance(mac_val, str) and mac_val.strip():
-                return mac_val.strip().lower()
+                return mac_val.strip().lower().replace("-", ":")
         return None
 
     def get_pending_count(self) -> int:
