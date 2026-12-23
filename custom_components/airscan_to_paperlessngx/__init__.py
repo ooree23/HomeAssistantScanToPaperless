@@ -3,22 +3,25 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 import logging
 from pathlib import Path
-from homeassistant.core import HomeAssistant, ServiceCall, callback
 
 import aiohttp
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_API_KEY, Platform
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import (
+    async_track_state_change_event,
+    async_track_time_interval,
+)
 from homeassistant.helpers.storage import Store
 
 from .const import (
@@ -32,9 +35,9 @@ from .const import (
     DOMAIN,
     PENDING_DIR_NAME,
     RETRY_INTERVAL,
+    SERVICE_PARAM_PAGES,
     SERVICE_RETRY_PENDING,
     SERVICE_SCAN,
-    SERVICE_PARAM_PAGES,
     STEP_IDLE,
     STEP_SCANNING,
     STEP_UPLOADING,
@@ -185,6 +188,12 @@ class ScanToPaperlessRuntime:
             self.paperless_version = version
             self._notify_state_changed()
 
+    async def async_refresh_tracker_info(self) -> None:
+        """Refresh scanner and Paperless info when trackers become available or change."""
+        await self.async_refresh_scanner_name()
+        await self.async_refresh_paperless_version()
+        self._notify_state_changed()
+
     async def async_scan_and_send(
             self,
             *,
@@ -315,9 +324,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
     )
     entry.runtime_data = runtime
 
-    await runtime.async_refresh_scanner_name()
-    await runtime.async_refresh_paperless_version()
+    await runtime.async_refresh_tracker_info()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    @callback
+    def _on_tracker_changed(_event: Event[EventStateChangedData]) -> None:
+        """Refresh scanner/Paperless info when tracker entities change."""
+        hass.async_create_task(runtime.async_refresh_tracker_info())
+
+    entry.async_on_unload(
+        async_track_state_change_event(
+            hass,
+            [printer_tracker, paperless_tracker],
+            _on_tracker_changed,
+        )
+    )
 
     async def _handle_scan(call: ServiceCall) -> None:
         pages = int(call.data.get(SERVICE_PARAM_PAGES, DEFAULT_PAGES))
@@ -345,10 +366,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
     @callback
     def _schedule_retry_pending(_now: datetime) -> None:
         """Schedule retry of pending scans safely on the event loop."""
-        hass.loop.call_soon_threadsafe(
-            hass.async_create_task,
-            runtime.async_retry_pending(),
-        )
+        hass.async_create_task(runtime.async_retry_pending())
 
     entry.async_on_unload(
         async_track_time_interval(
