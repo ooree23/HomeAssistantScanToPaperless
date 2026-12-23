@@ -1,0 +1,9 @@
+language: fr
+intents:
+  AirScanScanDocument:
+    data:
+      - sentences:
+          - "lance un scan"
+          - "scanne mon document"
+          - "scanne mon document vers paperless"
+          - "scanne mon document vers paperless NGX"
