@@ -140,14 +140,13 @@ class EsclScannerClient:
 
         return job_url, job_id
 
-    async def _wait_next_page_ready(
+    async def _wait_page_ready(
             self,
             base_url: str,
             job_id: str,
-            expected_min_images: int,
             timeout_s: float = 120.0,
-    ) -> str | None:
-        """Wait until at least expected_min_images are ready or job is Completed."""
+    ) -> None:
+        """Wait until at least one image is ready on the current scan job."""
         loop = asyncio.get_running_loop()
         deadline = loop.time() + timeout_s
         while True:
@@ -157,43 +156,71 @@ class EsclScannerClient:
             images_completed = info["images_completed"]
 
             _LOGGER.debug(
-                "Job %s -> state=%s, images_completed=%s (attendu >= %s)",
+                "Job %s -> state=%s, images_completed=%s",
                 job_id,
                 job_state,
                 images_completed,
-                expected_min_images,
             )
 
             if job_state in {"Canceled", "Cancelled", "Aborted"}:
                 raise HomeAssistantError(f"Le job {job_id} s'est terminé avec l'état : {job_state}")
 
-            if isinstance(images_completed, int) and images_completed >= expected_min_images:
-                return str(job_state) if job_state else None
-
-            if job_state == "Completed":
-                return "Completed"
+            if isinstance(images_completed, int) and images_completed >= 1:
+                return
 
             if loop.time() >= deadline:
                 raise HomeAssistantError(
-                    f"Timeout en attendant la page {expected_min_images} du job {job_id}."
+                    f"Timeout en attendant la préparation de la page sur le job {job_id}."
                 )
 
             await asyncio.sleep(0.5)
 
-    async def _fetch_next_document(self, job_url: str) -> bytes | None:
-        """Fetch /NextDocument. Returns None on HTTP 404/410 when no more pages exist."""
+    async def _fetch_document(self, job_url: str) -> bytes:
+        """Fetch /NextDocument for the current job."""
         next_doc_url = f"{job_url}/NextDocument"
         async with self._session.get(
                 next_doc_url, timeout=aiohttp.ClientTimeout(total=120)
         ) as resp:
-            if resp.status in (404, 410):
-                return None
             if resp.status != 200:
                 err_txt = await resp.text()
                 raise HomeAssistantError(
                     f"Erreur eSCL ({resp.status}) sur NextDocument : {err_txt[:200]}"
                 )
             return await resp.read()
+
+    async def _async_scan_single_page(
+            self,
+            printer_ip: str,
+            *,
+            scan_xml: str = SCAN_SETTINGS_XML,
+    ) -> bytes:
+        """Run a dedicated single-page eSCL scan job and return PDF bytes."""
+        base_url = f"http://{printer_ip}"
+        await self._wait_for_idle(base_url)
+        _LOGGER.debug("Scanner idle : création d'un job eSCL pour une page.")
+
+        job_url, job_id = await self._create_job(base_url, printer_ip, scan_xml)
+        _LOGGER.debug("Job eSCL créé : id=%s, url=%s", job_id, job_url)
+
+        try:
+            await self._wait_page_ready(base_url=base_url, job_id=job_id)
+            doc_bytes = await self._fetch_document(job_url)
+        except aiohttp.ClientError as err:
+            raise HomeAssistantError(f"Erreur réseau pendant la numérisation : {err}") from err
+        finally:
+            try:
+                await self._session.delete(job_url, timeout=aiohttp.ClientTimeout(total=5))
+            except Exception:  # noqa: BLE001
+                pass
+
+        if not doc_bytes:
+            raise HomeAssistantError("Le document récupéré est vide.")
+        if not doc_bytes.startswith(b"%PDF"):
+            raise HomeAssistantError(
+                f"Le document récupéré n'est pas un PDF valide (en-tête : {doc_bytes[:10]!r})."
+            )
+
+        return doc_bytes
 
     @staticmethod
     def _merge_pdf_sync(pdf_pages: list[bytes]) -> bytes:
@@ -236,54 +263,24 @@ class EsclScannerClient:
             inter_page_delay_s: float = 15.0,
             scan_xml: str = SCAN_SETTINGS_XML,
     ) -> list[bytes]:
-        """Scan 1 or more pages with an optional pause between pages."""
-        base_url = f"http://{printer_ip}"
-        await self._wait_for_idle(base_url)
-
-        job_url, job_id = await self._create_job(base_url, printer_ip, scan_xml)
+        """Scan 1 or more pages using separate jobs with a pause between scans."""
         pages: list[bytes] = []
 
-        try:
-            for page_index in range(1, max_pages + 1):
-                if page_index > 1 and inter_page_delay_s > 0:
-                    _LOGGER.info(
-                        "Pause de %.0f s avant la page %s/%s...",
-                        inter_page_delay_s,
-                        page_index,
-                        max_pages,
-                    )
-                    await asyncio.sleep(inter_page_delay_s)
-
-                job_state = await self._wait_next_page_ready(
-                    base_url=base_url,
-                    job_id=job_id,
-                    expected_min_images=page_index,
+        for page_index in range(1, max_pages + 1):
+            if page_index > 1 and inter_page_delay_s > 0:
+                _LOGGER.info(
+                    "Pause de %.0f s avant la page %s/%s...",
+                    inter_page_delay_s,
+                    page_index,
+                    max_pages,
                 )
+                await asyncio.sleep(inter_page_delay_s)
 
-                doc_bytes = await self._fetch_next_document(job_url)
-                if doc_bytes is None:
-                    if job_state == "Completed" and pages:
-                        _LOGGER.debug("Fin de scan anticipée (plus de page disponible).")
-                        break
-                    raise HomeAssistantError(
-                        f"Aucun document récupéré pour la page {page_index}."
-                    )
-
-                if not doc_bytes:
-                    raise HomeAssistantError(f"La page {page_index} récupérée est vide.")
-                if not doc_bytes.startswith(b"%PDF"):
-                    raise HomeAssistantError(
-                        f"La page {page_index} n'est pas un PDF valide (en-tête : {doc_bytes[:10]!r})."
-                    )
-
-                pages.append(doc_bytes)
-        except aiohttp.ClientError as err:
-            raise HomeAssistantError(f"Erreur réseau pendant la numérisation : {err}") from err
-        finally:
-            try:
-                await self._session.delete(job_url, timeout=aiohttp.ClientTimeout(total=5))
-            except Exception:  # noqa: BLE001
-                pass
+            page_bytes = await self._async_scan_single_page(
+                printer_ip,
+                scan_xml=scan_xml,
+            )
+            pages.append(page_bytes)
 
         return pages
 
