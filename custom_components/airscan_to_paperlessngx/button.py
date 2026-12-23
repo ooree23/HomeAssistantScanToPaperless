@@ -23,7 +23,7 @@ class AirScanTriggerButton(ButtonEntity):
     """Button that triggers the airscan_to_paperlessngx.scan service."""
 
     _attr_has_entity_name = True
-    _attr_name = "Lancer le scan"
+    _attr_name = "Scanner 1 page"
     _attr_icon = "mdi:scanner"
 
     def __init__(self, entry: AirScanConfigEntry) -> None:
