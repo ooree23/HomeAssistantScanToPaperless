@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import logging
 from pathlib import Path
+from homeassistant.core import HomeAssistant, ServiceCall, callback
 
 import aiohttp
 import voluptuous as vol
@@ -33,6 +34,7 @@ from .const import (
     RETRY_INTERVAL,
     SERVICE_RETRY_PENDING,
     SERVICE_SCAN,
+    SERVICE_PARAM_PAGES,
     STEP_IDLE,
     STEP_SCANNING,
     STEP_UPLOADING,
@@ -47,7 +49,6 @@ _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[Platform] = [Platform.BUTTON, Platform.SENSOR]
 
-ATTR_PAGES = "pages"
 ATTR_DELAY_SECONDS = "delay_seconds"
 
 DEFAULT_PAGES = 1
@@ -55,7 +56,7 @@ DEFAULT_DELAY_SECONDS = 15
 
 SCAN_SERVICE_SCHEMA = vol.Schema(
     {
-        vol.Optional(ATTR_PAGES, default=DEFAULT_PAGES): vol.All(
+        vol.Optional(SERVICE_PARAM_PAGES, default=DEFAULT_PAGES): vol.All(
             vol.Coerce(int), vol.Range(min=1, max=50)
         ),
         vol.Optional(ATTR_DELAY_SECONDS, default=DEFAULT_DELAY_SECONDS): vol.All(
@@ -319,7 +320,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     async def _handle_scan(call: ServiceCall) -> None:
-        pages = int(call.data.get(ATTR_PAGES, DEFAULT_PAGES))
+        pages = int(call.data.get(SERVICE_PARAM_PAGES, DEFAULT_PAGES))
         delay_seconds = float(call.data.get(ATTR_DELAY_SECONDS, DEFAULT_DELAY_SECONDS))
         await runtime.async_scan_and_send(pages=pages, delay_seconds=delay_seconds)
 
@@ -341,10 +342,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
 
     async_setup_intents(hass)
 
+    @callback
+    def _schedule_retry_pending(_now: datetime) -> None:
+        """Schedule retry of pending scans safely on the event loop."""
+        hass.loop.call_soon_threadsafe(
+            hass.async_create_task,
+            runtime.async_retry_pending(),
+        )
+
     entry.async_on_unload(
         async_track_time_interval(
             hass,
-            lambda _now: hass.async_create_task(runtime.async_retry_pending()),
+            _schedule_retry_pending,
             RETRY_INTERVAL,
         )
     )
