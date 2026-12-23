@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import uuid
 import xml.etree.ElementTree as ET
+from homeassistant.helpers import device_registry as dr
 
 import aiohttp
 import voluptuous as vol
@@ -68,7 +69,7 @@ class ScanToPaperlessRuntime:
     paperless_ssl: bool
     pending_dir: Path
     store: Store[dict[str, int]]
-    scanner_name: str = "HP Scanner (eSCL)"
+    scanner_name: str = "AirScanner (eSCL)"
     paperless_version: str = "inconnue"
     current_step: str = STEP_IDLE
     total_scanned: int = 0
@@ -76,15 +77,32 @@ class ScanToPaperlessRuntime:
     """ _extra_state: dict[str, Any] = field(default_factory=dict)"""
 
     def get_device_info(self) -> DeviceInfo:
+
+        connections: set[tuple[str, str]] = set()
+        if self.printer_mac:
+            connections.add((dr.CONNECTION_NETWORK_MAC, self.printer_mac.lower()))
+
         """Build DeviceInfo with hardware (printer) and software (Paperless version)."""
         return DeviceInfo(
             identifiers={(DOMAIN, self.entry_id)},
+            connections=connections or None,
             name=DEFAULT_NAME,
             manufacturer="AirScan eSCL",
             model=self.scanner_name,
             hw_version=self.scanner_name,
             sw_version=f"Paperless {self.paperless_version}",
         )
+
+    def _get_entity_mac(self, entity_id: str) -> str | None:
+        """Extract MAC address from a device_tracker entity if available."""
+        state = self.hass.states.get(entity_id)
+        if state is None or state.state in ("unavailable", "unknown"):
+            return None
+        for attr in ("mac_address", "mac"):
+            mac_val = state.attributes.get(attr)
+            if isinstance(mac_val, str) and mac_val.strip():
+                return mac_val.strip().lower()
+        return None
 
     def get_pending_count(self) -> int:
         """Count PDF files waiting in the pending folder."""
@@ -131,6 +149,11 @@ class ScanToPaperlessRuntime:
         printer_ip = self._get_entity_ip(self.printer_tracker)
         if not printer_ip:
             return
+
+        new_mac = self._get_entity_mac(self.printer_tracker)
+        if new_mac and new_mac != self.printer_mac:
+            self.printer_mac = new_mac
+            self._notify_state_changed()
 
         caps_url = f"http://{printer_ip}/eSCL/ScannerCapabilities"
         try:

@@ -3,7 +3,5 @@ intents:
   AirScanScanDocument:
     data:
       - sentences:
-          - "lance un scan"
-          - "scanne mon document"
-          - "scanne mon document vers paperless"
-          - "scanne mon document vers paperless NGX"
+          - "lance un scan [(de ce|du) document] [(vers|à) paperless] [NGX]"
+          - "(scanne|envoie) (mon|ce|le) document [(vers|à) paperless] [NGX]"
