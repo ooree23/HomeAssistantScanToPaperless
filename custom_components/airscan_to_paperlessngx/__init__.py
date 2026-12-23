@@ -102,7 +102,7 @@ class ScanToPaperlessRuntime:
 
         return DeviceInfo(
             identifiers={(DOMAIN, self.entry_id)},
-            connections=connections or None,
+            connections=connections,
             name=DEFAULT_NAME,
             manufacturer="AirScan eSCL by ooree23",
             model=self.scanner_name,
