@@ -21,9 +21,11 @@ from .const import (
     CONF_PAPERLESS_SERVER_TRACKER,
     CONF_PAPERLESS_SSL,
     CONF_PRINTER_TRACKER,
+    CONF_SYNC_SCANNER_OCR,
     DEFAULT_NAME,
     DEFAULT_PAPERLESS_PORT,
     DEFAULT_PAPERLESS_SSL,
+    DEFAULT_SYNC_SCANNER_OCR,
     DOMAIN,
 )
 
@@ -63,6 +65,9 @@ class AirScanToPaperlessConfigFlow(ConfigFlow, domain=DOMAIN):
                     **user_input,
                     CONF_API_KEY: api_key,
                     CONF_PAPERLESS_PORT: port,
+                    CONF_SYNC_SCANNER_OCR: bool(
+                        user_input.get(CONF_SYNC_SCANNER_OCR, DEFAULT_SYNC_SCANNER_OCR)
+                    ),
                 }
                 return self.async_create_entry(title=DEFAULT_NAME, data=data)
 
@@ -88,6 +93,9 @@ class AirScanToPaperlessConfigFlow(ConfigFlow, domain=DOMAIN):
                 ),
                 vol.Optional(
                     CONF_PAPERLESS_SSL, default=DEFAULT_PAPERLESS_SSL
+                ): selector.BooleanSelector(),
+                vol.Optional(
+                    CONF_SYNC_SCANNER_OCR, default=DEFAULT_SYNC_SCANNER_OCR
                 ): selector.BooleanSelector(),
             }
         )
@@ -123,6 +131,7 @@ class AirScanOptionsFlowHandler(OptionsFlow):
                     CONF_API_KEY: api_key,
                     CONF_PAPERLESS_PORT: port,
                     CONF_PAPERLESS_SSL: bool(user_input[CONF_PAPERLESS_SSL]),
+                    CONF_SYNC_SCANNER_OCR: bool(user_input[CONF_SYNC_SCANNER_OCR]),
                 }
                 self.hass.config_entries.async_update_entry(
                     self.config_entry,
@@ -152,6 +161,12 @@ class AirScanOptionsFlowHandler(OptionsFlow):
                 vol.Optional(
                     CONF_PAPERLESS_SSL,
                     default=current_data.get(CONF_PAPERLESS_SSL, DEFAULT_PAPERLESS_SSL),
+                ): selector.BooleanSelector(),
+                vol.Optional(
+                    CONF_SYNC_SCANNER_OCR,
+                    default=current_data.get(
+                        CONF_SYNC_SCANNER_OCR, DEFAULT_SYNC_SCANNER_OCR
+                    ),
                 ): selector.BooleanSelector(),
             }
         )

@@ -29,9 +29,11 @@ from .const import (
     CONF_PAPERLESS_SERVER_TRACKER,
     CONF_PAPERLESS_SSL,
     CONF_PRINTER_TRACKER,
+    CONF_SYNC_SCANNER_OCR,
     DEFAULT_NAME,
     DEFAULT_PAPERLESS_PORT,
     DEFAULT_PAPERLESS_SSL,
+    DEFAULT_SYNC_SCANNER_OCR,
     DOMAIN,
     PENDING_DIR_NAME,
     RETRY_INTERVAL,
@@ -298,6 +300,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
 
     printer_tracker = entry.data[CONF_PRINTER_TRACKER]
     paperless_tracker = entry.data[CONF_PAPERLESS_SERVER_TRACKER]
+    sync_scanner_ocr = bool(
+        entry.data.get(CONF_SYNC_SCANNER_OCR, DEFAULT_SYNC_SCANNER_OCR)
+    )
 
     scanner_client = EsclScannerClient(session)
     paperless_client = PaperlessClient(
@@ -307,6 +312,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
         ssl=entry.data.get(CONF_PAPERLESS_SSL, DEFAULT_PAPERLESS_SSL),
         api_key=entry.data[CONF_API_KEY],
         pending_dir=pending_dir,
+        sync_extracted_content=sync_scanner_ocr,
     )
 
     runtime = ScanToPaperlessRuntime(
