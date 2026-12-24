@@ -3,10 +3,10 @@ intents:
   AirScanScanDocument:
     data:
       - sentences:
-          - "(lance | fais) un (scan | scanne) [(de ce | du | de mon | des | de mes) (document | documents | courrier | papier | papiers)] [de {pages_count} (page | pages)] [(vers | à) paperless] [NGX]"
-          - "(scanne | scan | envoie | numérise) {pages_count} (page|pages) [(vers|à) paperless] [NGX]"
+          - "(tu peux [me] faire | lance | fais | fais-moi) un (scan | scanne) [(de ce | du | de mon | des | de mes | de la | de ma) (document | documents | courrier | papier | papiers | feuille | feuilles)] [de {pages_count} (page | pages | feuille | feuilles)] [(vers | à) paperless] [NGX]"
+          - "(scanne | scan | envoie | numérise) {pages_count} (page | pages | feuille | feuilles) [(vers|à) paperless] [NGX]"
           - "(scanne | scan | envoie | numérise) (mon|un|ce|le) (document | courrier | papier) [(vers | à) paperless] [NGX]"
-          - "(scanne | scan | envoie | numérise) (mon|un|ce|le) (document | courrier | papier) de {pages_count} (page | pages) [(vers | à) paperless] [NGX]"
+          - "(scanne | scan | envoie | numérise) (mon|un|ce|le) (document | courrier | papier) de {pages_count} (page | pages | feuille | feuilles) [(vers | à) paperless] [NGX]"
 lists:
   pages_count:
     range:

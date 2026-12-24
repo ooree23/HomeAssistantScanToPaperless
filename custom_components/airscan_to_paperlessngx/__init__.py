@@ -91,6 +91,7 @@ class ScanToPaperlessRuntime:
     paperless_client: PaperlessClient
     scanner_name: str = "AirScanner (eSCL)"
     printer_mac: str | None = None
+    paperless_server_mac: str | None = None
     paperless_version: str = "inconnue"
     current_step: str = STEP_IDLE
     total_scanned: int = 0
@@ -101,6 +102,8 @@ class ScanToPaperlessRuntime:
         connections: set[tuple[str, str]] = set()
         if self.printer_mac:
             connections.add((dr.CONNECTION_NETWORK_MAC, self.printer_mac.lower()))
+        if self.paperless_server_mac:
+            connections.add((dr.CONNECTION_NETWORK_MAC, self.paperless_server_mac.lower()))
 
         return DeviceInfo(
             identifiers={(DOMAIN, self.entry_id)},
@@ -169,9 +172,15 @@ class ScanToPaperlessRuntime:
             return
 
         changed = False
+
         new_mac = self._get_entity_mac(self.printer_tracker)
         if new_mac and new_mac != self.printer_mac:
             self.printer_mac = new_mac
+            changed = True
+
+        new_paperless_mac = self._get_entity_mac(self.paperless_server_tracker)
+        if new_paperless_mac and new_paperless_mac != self.paperless_server_mac:
+            self.paperless_server_mac = new_paperless_mac
             changed = True
 
         new_name = await self.scanner_client.async_get_scanner_info(printer_ip)
