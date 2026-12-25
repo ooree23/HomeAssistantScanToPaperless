@@ -1,0 +1,14 @@
+language: en
+intents:
+  AirScanScanDocument:
+    data:
+      - sentences:
+          - "(start | launch) a scan of [(my | the | those | this)] (document | documents | paper | papers)] [of {pages_count} (page | pages)] [to paperless] [NGX]"
+          - "(scan | send) [(my | the | those | this) (document | documents | paper | papers)] [of] {pages_count} (page | pages | paper | papers) [to paperless] [NGX]"
+lists:
+  pages_count:
+    range:
+      type: "number" # number, percentage, or temperature
+      from: 0
+      to: 50
+      step: 1
