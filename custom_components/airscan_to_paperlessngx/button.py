@@ -28,13 +28,12 @@ class AirScanTriggerButton(ButtonEntity):
 
     _attr_has_entity_name = True
     _attr_icon = "mdi:scanner"
+    _attr_translation_key = "scan_pages"
 
     def __init__(self, entry: AirScanConfigEntry, pages: int) -> None:
         """Initialize the button."""
         self._pages = pages
-        self._attr_name = (
-            "Scanner 1 page" if pages == 1 else f"Scanner {pages} pages"
-        )
+        self._attr_translation_placeholders = {"pages": str(pages)}
         self._attr_unique_id = (
             f"{entry.entry_id}_scan_button"
             if pages == 1

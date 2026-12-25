@@ -24,9 +24,9 @@ SERVICE_PARAM_PAGES = "pages"
 RETRY_INTERVAL = timedelta(minutes=5)
 STORAGE_VERSION = 1
 
-STEP_IDLE = "en attente"
-STEP_SCANNING = "scan en cours"
-STEP_UPLOADING = "envoi vers paperless en cours"
+STEP_IDLE = "idle"
+STEP_SCANNING = "scanning"
+STEP_UPLOADING = "uploading"
 SCAN_SETTINGS_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <scan:ScanSettings xmlns:scan="http://schemas.hp.com/imaging/escl/2011/05/03"
                    xmlns:pwg="http://www.pwg.org/schemas/2010/12/sm">

@@ -92,7 +92,7 @@ class ScanToPaperlessRuntime:
     scanner_name: str = "AirScanner (eSCL)"
     printer_mac: str | None = None
     paperless_server_mac: str | None = None
-    paperless_version: str = "inconnue"
+    paperless_version: str | None = None
     current_step: str = STEP_IDLE
     total_scanned: int = 0
     total_sent: int = 0

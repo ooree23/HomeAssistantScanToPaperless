@@ -1,0 +1,80 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "AirScan vers Paperless-ngx",
+        "data": {
+          "printer_tracker": "Tracker de l'imprimante",
+          "paperless_server_tracker": "Tracker du serveur Paperless-ngx",
+          "api_key": "Clé API",
+          "paperless_port": "Port",
+          "paperless_ssl": "Utiliser HTTPS (SSL)",
+          "sync_scanner_ocr": "Synchroniser le texte OCR du scanner"
+        }
+      }
+    },
+    "error": {
+      "invalid_api_key": "Clé API invalide",
+      "invalid_port": "Port invalide"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "scanner_name": {
+        "name": "Nom du scanner"
+      },
+      "current_step": {
+        "name": "Étape actuelle",
+        "state": {
+          "idle": "En attente",
+          "scanning": "Scan en cours",
+          "uploading": "Envoi vers Paperless en cours"
+        }
+      },
+      "pending_count": {
+        "name": "Fichiers en attente"
+      },
+      "total_scanned": {
+        "name": "Nombre de fichiers scannés"
+      },
+      "total_sent": {
+        "name": "Nombre de fichiers envoyés à Paperless-ngx"
+      },
+      "paperless_version": {
+        "name": "Version du serveur paperless-ngx"
+      }
+    },
+    "button": {
+      "scan_pages": {
+        "name": "Scanner {pages} page(s)"
+      }
+    }
+  },
+  "services": {
+    "scan": {
+      "name": "Lancer un scan",
+      "description": "Numérise une ou plusieurs pages via eSCL et envoie le PDF vers Paperless-ngx.",
+      "fields": {
+        "pages": {
+          "name": "Nombre de pages",
+          "description": "Nombre de pages à scanner (avec pause entre chaque page si supérieur à 1)."
+        },
+        "delay_seconds": {
+          "name": "Pause entre deux pages",
+          "description": "Temps d'attente en secondes entre deux pages avant le scan suivant."
+        }
+      }
+    },
+    "retry_pending": {
+      "name": "Réessayer les envois en attente",
+      "description": "Renvoie vers Paperless-ngx les PDF enregistrés en file d'attente locale."
+    }
+  },
+  "intent": {
+    "scan_document": {
+      "error": "Le scan n'a pas été envoyé à Paperless NGX : {err}",
+      "success_one": "La page scannée a été envoyée vers Paperless NGX.",
+      "success_many": "Le scan de {pages} pages a été envoyé vers Paperless NGX."
+    }
+  }
+}
