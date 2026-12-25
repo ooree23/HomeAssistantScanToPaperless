@@ -97,6 +97,20 @@ class ScanToPaperlessRuntime:
     total_scanned: int = 0
     total_sent: int = 0
 
+    def _get_paperless_url(self) -> str | None:
+        """Build the Paperless-ngx web UI URL if IP is available."""
+        server_ip = self._get_entity_ip(self.paperless_server_tracker)
+        if not server_ip:
+            return None
+
+        use_ssl = bool(getattr(self.paperless_client, "ssl", DEFAULT_PAPERLESS_SSL))
+        port = int(getattr(self.paperless_client, "port", DEFAULT_PAPERLESS_PORT))
+        scheme = "https" if use_ssl else "http"
+
+        default_port = 443 if use_ssl else 80
+        host_part = server_ip if port == default_port else f"{server_ip}:{port}"
+        return f"{scheme}://{host_part}"
+
     def get_device_info(self) -> DeviceInfo:
         """Build DeviceInfo with hardware (printer) and software (Paperless version)."""
         connections: set[tuple[str, str]] = set()
@@ -113,6 +127,7 @@ class ScanToPaperlessRuntime:
             model=self.scanner_name,
             hw_version=self.scanner_name,
             sw_version=f"Paperless {self.paperless_version}",
+            configuration_url=self._get_paperless_url(),
         )
 
     def get_pending_count(self) -> int:
