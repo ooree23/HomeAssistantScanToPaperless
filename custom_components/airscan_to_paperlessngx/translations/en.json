@@ -1,0 +1,80 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "AirScan to Paperless-ngx",
+        "data": {
+          "printer_tracker": "Printer tracker",
+          "paperless_server_tracker": "Paperless-ngx server tracker",
+          "api_key": "API key",
+          "paperless_port": "Port",
+          "paperless_ssl": "Use HTTPS (SSL)",
+          "sync_scanner_ocr": "Sync scanner OCR text"
+        }
+      }
+    },
+    "error": {
+      "invalid_api_key": "Invalid API key",
+      "invalid_port": "Invalid port"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "scanner_name": {
+        "name": "Scanner name"
+      },
+      "current_step": {
+        "name": "Current step",
+        "state": {
+          "idle": "Idle",
+          "scanning": "Scanning",
+          "uploading": "Uploading to Paperless"
+        }
+      },
+      "pending_count": {
+        "name": "Pending files"
+      },
+      "total_scanned": {
+        "name": "Total scanned pages"
+      },
+      "total_sent": {
+        "name": "Total sent to Paperless-ngx"
+      },
+      "paperless_version": {
+        "name": "Paperless-ngx server version"
+      }
+    },
+    "button": {
+      "scan_pages": {
+        "name": "Scan {pages} page(s)"
+      }
+    }
+  },
+  "services": {
+    "scan": {
+      "name": "Start scan",
+      "description": "Scans one or more pages via eSCL and sends the PDF to Paperless-ngx.",
+      "fields": {
+        "pages": {
+          "name": "Page count",
+          "description": "Number of pages to scan (with a pause between pages if greater than 1)."
+        },
+        "delay_seconds": {
+          "name": "Delay between pages",
+          "description": "Wait time in seconds between pages before starting the next scan."
+        }
+      }
+    },
+    "retry_pending": {
+      "name": "Retry pending uploads",
+      "description": "Resends locally queued PDFs to Paperless-ngx."
+    }
+  },
+  "intent": {
+    "scan_document": {
+      "error": "The scan could not be sent to Paperless NGX: {err}",
+      "success_one": "The scanned page was sent to Paperless NGX.",
+      "success_many": "The scan of {pages} pages was sent to Paperless NGX."
+    }
+  }
+}

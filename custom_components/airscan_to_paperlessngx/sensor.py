@@ -5,12 +5,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from homeassistant.components.sensor import SensorEntity, SensorEntityDescription, SensorStateClass
+from homeassistant.components.sensor import SensorEntity, SensorEntityDescription, SensorStateClass, SensorDeviceClass
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import AirScanConfigEntry, ScanToPaperlessRuntime, signal_state_updated
+from .const import STEP_IDLE, STEP_SCANNING, STEP_UPLOADING
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -23,40 +24,42 @@ class AirScanSensorDescription(SensorEntityDescription):
 SENSOR_DESCRIPTIONS: tuple[AirScanSensorDescription, ...] = (
     AirScanSensorDescription(
         key="scanner_name",
-        name="Scanner name",
+        translation_key="scanner_name",
         icon="mdi:scanner",
         value_fn=lambda rt: rt.scanner_name,
     ),
     AirScanSensorDescription(
         key="current_step",
-        name="Étape actuelle",
+        translation_key="current_step",
         icon="mdi:progress-clock",
         value_fn=lambda rt: rt.current_step,
+        device_class=SensorDeviceClass.ENUM,
+        options=[STEP_IDLE, STEP_SCANNING, STEP_UPLOADING]
     ),
     AirScanSensorDescription(
         key="pending_count",
-        name="Fichiers en attente",
+        translation_key="pending_count",
         icon="mdi:tray-full",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda rt: rt.get_pending_count(),
     ),
     AirScanSensorDescription(
         key="total_scanned",
-        name="Total scannés",
+        translation_key="total_scanned",
         icon="mdi:file-document-plus-outline",
         state_class=SensorStateClass.TOTAL_INCREASING,
         value_fn=lambda rt: rt.total_scanned,
     ),
     AirScanSensorDescription(
         key="total_sent",
-        name="Total envoyés à Paperless",
+        translation_key="total_sent",
         icon="mdi:cloud-check-outline",
         state_class=SensorStateClass.TOTAL_INCREASING,
         value_fn=lambda rt: rt.total_sent,
     ),
     AirScanSensorDescription(
         key="paperless_version",
-        name="Version Paperless",
+        translation_key="paperless_version",
         icon="mdi:tag-outline",
         value_fn=lambda rt: rt.paperless_version,
     ),
