@@ -4,8 +4,10 @@
       "user": {
         "title": "AirScan vers Paperless-ngx",
         "data": {
-          "printer_tracker": "Tracker de l'imprimante",
+          "scanner_tracker": "Tracker du scanner",
+          "scanner_host": "ou IP ou domaine du scanner",
           "paperless_server_tracker": "Tracker du serveur Paperless-ngx",
+          "paperless_host": "ou IP ou domaine du serveur Paperless-ngx",
           "api_key": "Clé API",
           "paperless_port": "Port",
           "paperless_ssl": "Utiliser HTTPS (SSL)",
@@ -15,7 +17,11 @@
     },
     "error": {
       "invalid_api_key": "Clé API invalide",
-      "invalid_port": "Port invalide"
+      "invalid_port": "Port invalide",
+      "missing_printer_target": "Renseignez un tracker ou une IP/domaine pour le scanner",
+      "both_printer_set": "Renseignez soit un tracker, soit une IP/domaine pour le scanner (pas les deux)",
+      "missing_paperless_target": "Renseignez un tracker ou une IP/domaine pour Paperless-ngx",
+      "both_paperless_set": "Renseignez soit un tracker, soit une IP/domaine pour Paperless-ngx (pas les deux)"
     }
   },
   "entity": {

@@ -17,10 +17,12 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .const import (
+    CONF_PAPERLESS_HOST,
     CONF_PAPERLESS_PORT,
     CONF_PAPERLESS_SERVER_TRACKER,
     CONF_PAPERLESS_SSL,
-    CONF_PRINTER_TRACKER,
+    CONF_SCANNER_HOST,
+    CONF_SCANNER_TRACKER,
     CONF_SYNC_SCANNER_OCR,
     DEFAULT_NAME,
     DEFAULT_PAPERLESS_PORT,
@@ -28,6 +30,14 @@ from .const import (
     DEFAULT_SYNC_SCANNER_OCR,
     DOMAIN,
 )
+
+
+def _normalize_optional_str(value: Any) -> str | None:
+    """Return stripped non-empty string or None."""
+    if isinstance(value, str):
+        cleaned = value.strip()
+        return cleaned if cleaned else None
+    return None
 
 
 class AirScanToPaperlessConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -48,36 +58,67 @@ class AirScanToPaperlessConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
+            scanner_tracker = _normalize_optional_str(user_input.get(CONF_SCANNER_TRACKER))
+            scanner_host = _normalize_optional_str(user_input.get(CONF_SCANNER_HOST))
+            paperless_tracker = _normalize_optional_str(
+                user_input.get(CONF_PAPERLESS_SERVER_TRACKER)
+            )
+            paperless_host = _normalize_optional_str(user_input.get(CONF_PAPERLESS_HOST))
             api_key = user_input[CONF_API_KEY].strip()
             port = int(user_input[CONF_PAPERLESS_PORT])
 
-            if not api_key:
+            if not scanner_tracker and not scanner_host:
+                errors["base"] = "missing_printer_target"
+            elif scanner_tracker and scanner_host:
+                errors["base"] = "both_printer_set"
+            elif not paperless_tracker and not paperless_host:
+                errors["base"] = "missing_paperless_target"
+            elif paperless_tracker and paperless_host:
+                errors["base"] = "both_paperless_set"
+            elif not api_key:
                 errors[CONF_API_KEY] = "invalid_api_key"
             elif port < 1 or port > 65535:
                 errors[CONF_PAPERLESS_PORT] = "invalid_port"
             else:
-                await self.async_set_unique_id(
-                    f"{user_input[CONF_PRINTER_TRACKER]}_{user_input[CONF_PAPERLESS_SERVER_TRACKER]}"
-                )
+                printer_id = scanner_tracker or scanner_host
+                paperless_id = paperless_tracker or paperless_host
+                await self.async_set_unique_id(f"{printer_id}_{paperless_id}")
                 self._abort_if_unique_id_configured()
 
-                data = {
-                    **user_input,
+                data: dict[str, Any] = {
                     CONF_API_KEY: api_key,
                     CONF_PAPERLESS_PORT: port,
+                    CONF_PAPERLESS_SSL: bool(
+                        user_input.get(CONF_PAPERLESS_SSL, DEFAULT_PAPERLESS_SSL)
+                    ),
                     CONF_SYNC_SCANNER_OCR: bool(
                         user_input.get(CONF_SYNC_SCANNER_OCR, DEFAULT_SYNC_SCANNER_OCR)
                     ),
                 }
+                if scanner_tracker:
+                    data[CONF_SCANNER_TRACKER] = scanner_tracker
+                if scanner_host:
+                    data[CONF_SCANNER_HOST] = scanner_host
+                if paperless_tracker:
+                    data[CONF_PAPERLESS_SERVER_TRACKER] = paperless_tracker
+                if paperless_host:
+                    data[CONF_PAPERLESS_HOST] = paperless_host
+
                 return self.async_create_entry(title=DEFAULT_NAME, data=data)
 
         schema = vol.Schema(
             {
-                vol.Required(CONF_PRINTER_TRACKER): selector.EntitySelector(
+                vol.Optional(CONF_SCANNER_TRACKER): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="device_tracker")
                 ),
-                vol.Required(CONF_PAPERLESS_SERVER_TRACKER): selector.EntitySelector(
+                vol.Optional(CONF_SCANNER_HOST): selector.TextSelector(
+                    selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
+                ),
+                vol.Optional(CONF_PAPERLESS_SERVER_TRACKER): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="device_tracker")
+                ),
+                vol.Optional(CONF_PAPERLESS_HOST): selector.TextSelector(
+                    selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
                 ),
                 vol.Required(CONF_API_KEY): selector.TextSelector(
                     selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)

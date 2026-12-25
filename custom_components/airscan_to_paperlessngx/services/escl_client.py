@@ -7,26 +7,80 @@ from io import BytesIO
 import logging
 from urllib.parse import urlparse
 import xml.etree.ElementTree as ET
+from xml.sax.saxutils import escape
 
 import aiohttp
 
 from homeassistant.exceptions import HomeAssistantError
 
-from ..const import SCAN_SETTINGS_XML
-
 _LOGGER = logging.getLogger(__name__)
+
+DEFAULT_ESCL_VERSION = "2.63"
+DEFAULT_CONTENT_TYPE = "TextAndPhoto"
+
+
+def build_scan_settings_xml(
+        *,
+        version: str = DEFAULT_ESCL_VERSION,
+        content_type: str = DEFAULT_CONTENT_TYPE,
+        intent: str = "Document",
+        input_source: str = "Platen",
+        color_mode: str = "RGB24",
+        x_resolution: int = 300,
+        y_resolution: int = 300,
+        document_format: str = "application/pdf",
+) -> str:
+    """Build eSCL ScanSettings XML dynamically."""
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<scan:ScanSettings xmlns:scan="http://schemas.hp.com/imaging/escl/2011/05/03"\n'
+        '                   xmlns:pwg="http://www.pwg.org/schemas/2010/12/sm">\n'
+        f"  <pwg:Version>{escape(str(version))}</pwg:Version>\n"
+        f"  <scan:Intent>{escape(intent)}</scan:Intent>\n"
+        f"  <pwg:InputSource>{escape(input_source)}</pwg:InputSource>\n"
+        f"  <pwg:ContentType>{escape(content_type)}</pwg:ContentType>\n"
+        f"  <scan:ColorMode>{escape(color_mode)}</scan:ColorMode>\n"
+        f"  <scan:XResolution>{int(x_resolution)}</scan:XResolution>\n"
+        f"  <scan:YResolution>{int(y_resolution)}</scan:YResolution>\n"
+        f"  <pwg:DocumentFormat>{escape(document_format)}</pwg:DocumentFormat>\n"
+        f"  <scan:DocumentFormatExt>{escape(document_format)}</scan:DocumentFormatExt>\n"
+        "</scan:ScanSettings>\n"
+    )
 
 
 class EsclScannerClient:
     """Client to communicate with an eSCL-compatible scanner."""
 
-    def __init__(self, session: aiohttp.ClientSession) -> None:
+    def __init__(
+            self,
+            session: aiohttp.ClientSession,
+            *,
+            version: str = DEFAULT_ESCL_VERSION,
+            content_type: str = DEFAULT_CONTENT_TYPE,
+    ) -> None:
         """Initialize the eSCL client."""
         self._session = session
+        self.version = version
+        self.content_type = content_type
+        self.detected_version: str | None = None
 
-    async def async_get_scanner_info(self, printer_ip: str) -> str | None:
-        """Fetch MakeAndModel from /eSCL/ScannerCapabilities."""
+    def set_scan_settings(
+            self,
+            *,
+            version: str | None = None,
+            content_type: str | None = None,
+    ) -> None:
+        """Update default version and/or content_type used for scan jobs."""
+        if version:
+            self.version = version
+        if content_type:
+            self.content_type = content_type
+
+    async def async_get_scanner_details(self, printer_ip: str) -> tuple[str | None, str | None]:
+        """Fetch (MakeAndModel, Version) from /eSCL/ScannerCapabilities."""
         caps_url = f"http://{printer_ip}/eSCL/ScannerCapabilities"
+        model: str | None = None
+        escl_version: str | None = None
         try:
             async with self._session.get(
                     caps_url, timeout=aiohttp.ClientTimeout(total=10)
@@ -35,11 +89,23 @@ class EsclScannerClient:
                     xml_text = await resp.text()
                     root = ET.fromstring(xml_text)
                     for elem in root.iter():
-                        if elem.tag.endswith("MakeAndModel") and elem.text and elem.text.strip():
-                            return elem.text.strip()
+                        if not elem.text or not elem.text.strip():
+                            continue
+                        val = elem.text.strip()
+                        if elem.tag.endswith("MakeAndModel") and model is None:
+                            model = val
+                        elif elem.tag.endswith("Version") and escl_version is None:
+                            escl_version = val
+                    if escl_version:
+                        self.detected_version = escl_version
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("Impossible de lire ScannerCapabilities (%s) : %s", caps_url, err)
-        return None
+        return model, escl_version
+
+    async def async_get_scanner_info(self, printer_ip: str) -> str | None:
+        """Fetch MakeAndModel from /eSCL/ScannerCapabilities."""
+        model, _ = await self.async_get_scanner_details(printer_ip)
+        return model
 
     async def _get_status_xml(self, base_url: str) -> ET.Element:
         """Fetch and parse /eSCL/ScannerStatus XML."""
@@ -188,18 +254,42 @@ class EsclScannerClient:
                 )
             return await resp.read()
 
+    def _resolve_scan_xml(
+            self,
+            *,
+            scan_xml: str | None = None,
+            version: str | None = None,
+            content_type: str | None = None,
+    ) -> str:
+        """Return explicit scan_xml or build it dynamically."""
+        if scan_xml is not None:
+            return scan_xml
+        effective_version = version or self.detected_version or self.version
+        effective_content_type = content_type or self.content_type
+        return build_scan_settings_xml(
+            version=effective_version,
+            content_type=effective_content_type,
+        )
+
     async def _async_scan_single_page(
             self,
             printer_ip: str,
             *,
-            scan_xml: str = SCAN_SETTINGS_XML,
+            scan_xml: str | None = None,
+            version: str | None = None,
+            content_type: str | None = None,
     ) -> bytes:
         """Run a dedicated single-page eSCL scan job and return PDF bytes."""
         base_url = f"http://{printer_ip}"
         await self._wait_for_idle(base_url)
         _LOGGER.debug("Scanner idle : création d'un job eSCL pour une page.")
 
-        job_url, job_id = await self._create_job(base_url, printer_ip, scan_xml)
+        xml_payload = self._resolve_scan_xml(
+            scan_xml=scan_xml,
+            version=version,
+            content_type=content_type,
+        )
+        job_url, job_id = await self._create_job(base_url, printer_ip, xml_payload)
         _LOGGER.debug("Job eSCL créé : id=%s, url=%s", job_id, job_url)
 
         try:
@@ -261,7 +351,9 @@ class EsclScannerClient:
             *,
             max_pages: int = 1,
             inter_page_delay_s: float = 15.0,
-            scan_xml: str = SCAN_SETTINGS_XML,
+            scan_xml: str | None = None,
+            version: str | None = None,
+            content_type: str | None = None,
     ) -> list[bytes]:
         """Scan 1 or more pages using separate jobs with a pause between scans."""
         pages: list[bytes] = []
@@ -279,6 +371,8 @@ class EsclScannerClient:
             page_bytes = await self._async_scan_single_page(
                 printer_ip,
                 scan_xml=scan_xml,
+                version=version,
+                content_type=content_type,
             )
             pages.append(page_bytes)
 
@@ -290,7 +384,9 @@ class EsclScannerClient:
             *,
             max_pages: int = 1,
             inter_page_delay_s: float = 15.0,
-            scan_xml: str = SCAN_SETTINGS_XML,
+            scan_xml: str | None = None,
+            version: str | None = None,
+            content_type: str | None = None,
     ) -> tuple[bytes, int]:
         """Scan 1 or more pages and return (merged_pdf_bytes, pages_count)."""
         pages = await self.async_scan_pages(
@@ -298,6 +394,8 @@ class EsclScannerClient:
             max_pages=max_pages,
             inter_page_delay_s=inter_page_delay_s,
             scan_xml=scan_xml,
+            version=version,
+            content_type=content_type,
         )
         merged_pdf = await self.async_merge_pdf_pages(pages)
         return merged_pdf, len(pages)
