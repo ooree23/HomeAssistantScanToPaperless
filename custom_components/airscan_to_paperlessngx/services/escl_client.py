@@ -98,17 +98,7 @@ class EsclScannerClient:
                     xml_text = await resp.text()
                     root = ET.fromstring(xml_text)
                     for elem in root.iter():
-                        if not elem.text or not elem.text.strip():
-                            continue
-                        val = elem.text.strip()
-                        if elem.tag.endswith("MakeAndModel") and model is None:
-                            model = val
-                        elif elem.tag.endswith("Version") and escl_version is None:
-                            escl_version = val
-                        elif elem.tag.endswith("IconURI") and icon_uri is None:
-                            icon_uri = val
-                            _LOGGER.debug(f"Found scanner uri in XML : {val}")
-                        elif elem.tag.endswith("DiscreteResolution"):
+                        if elem.tag.endswith("DiscreteResolution"):
                             _LOGGER.debug("Found DiscreteResolution tree XML")
                             x_val: str | None = None
                             y_val: str | None = None
@@ -124,6 +114,16 @@ class EsclScannerClient:
                                 pair = f"{x_val}x{y_val}"
                                 if pair not in resolutions:
                                     resolutions.append(pair)
+                        elif not elem.text or not elem.text.strip():
+                            continue
+                        val = elem.text.strip()
+                        if elem.tag.endswith("MakeAndModel") and model is None:
+                            model = val
+                        elif elem.tag.endswith("Version") and escl_version is None:
+                            escl_version = val
+                        elif elem.tag.endswith("IconURI") and icon_uri is None:
+                            icon_uri = val
+                            _LOGGER.debug(f"Found scanner uri in XML : {val}")
                     if escl_version:
                         self.detected_version = escl_version
                     if icon_uri:
@@ -132,6 +132,7 @@ class EsclScannerClient:
                         self.supported_resolutions = resolutions
                         if self.resolution not in self.supported_resolutions:
                             self.resolution = "300x300" if "300x300" in resolutions else resolutions[0]
+                        _LOGGER.debug("Résolutions détectées : %s (active=%s)", self.supported_resolutions, self.resolution)
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("Impossible de lire ScannerCapabilities (%s) : %s", caps_url, err)
         return model, escl_version
