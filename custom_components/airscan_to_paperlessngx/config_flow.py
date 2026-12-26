@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from typing import Any
-from homeassistant.data_entry_flow import section
 
 import voluptuous as vol
 
@@ -15,6 +14,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_API_KEY
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 
 from .const import (
@@ -59,14 +59,21 @@ class AirScanToPaperlessConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            scanner_tracker = _normalize_optional_str(user_input.get(CONF_SCANNER_TRACKER))
-            scanner_host = _normalize_optional_str(user_input.get(CONF_SCANNER_HOST))
-            paperless_tracker = _normalize_optional_str(
-                user_input.get(CONF_PAPERLESS_SERVER_TRACKER)
+            scanner_data = user_input.get("scanner", {})
+            paperless_data = user_input.get("paperless", {})
+
+            scanner_tracker = _normalize_optional_str(
+                scanner_data.get(CONF_SCANNER_TRACKER)
             )
-            paperless_host = _normalize_optional_str(user_input.get(CONF_PAPERLESS_HOST))
-            api_key = user_input[CONF_API_KEY].strip()
-            port = int(user_input[CONF_PAPERLESS_PORT])
+            scanner_host = _normalize_optional_str(scanner_data.get(CONF_SCANNER_HOST))
+            paperless_tracker = _normalize_optional_str(
+                paperless_data.get(CONF_PAPERLESS_SERVER_TRACKER)
+            )
+            paperless_host = _normalize_optional_str(
+                paperless_data.get(CONF_PAPERLESS_HOST)
+            )
+            api_key = str(paperless_data.get(CONF_API_KEY, "")).strip()
+            port = int(paperless_data.get(CONF_PAPERLESS_PORT, DEFAULT_PAPERLESS_PORT))
 
             if not scanner_tracker and not scanner_host:
                 errors["base"] = "missing_printer_target"
@@ -90,10 +97,10 @@ class AirScanToPaperlessConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_API_KEY: api_key,
                     CONF_PAPERLESS_PORT: port,
                     CONF_PAPERLESS_SSL: bool(
-                        user_input.get(CONF_PAPERLESS_SSL, DEFAULT_PAPERLESS_SSL)
+                        paperless_data.get(CONF_PAPERLESS_SSL, DEFAULT_PAPERLESS_SSL)
                     ),
                     CONF_SYNC_SCANNER_OCR: bool(
-                        user_input.get(CONF_SYNC_SCANNER_OCR, DEFAULT_SYNC_SCANNER_OCR)
+                        scanner_data.get(CONF_SYNC_SCANNER_OCR, DEFAULT_SYNC_SCANNER_OCR)
                     ),
                 }
                 if scanner_tracker:
@@ -116,7 +123,9 @@ class AirScanToPaperlessConfigFlow(ConfigFlow, domain=DOMAIN):
                                 selector.EntitySelectorConfig(domain="device_tracker")
                             ),
                             vol.Optional(CONF_SCANNER_HOST): selector.TextSelector(
-                                selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
+                                selector.TextSelectorConfig(
+                                    type=selector.TextSelectorType.TEXT
+                                )
                             ),
                             vol.Optional(
                                 CONF_SYNC_SCANNER_OCR, default=DEFAULT_SYNC_SCANNER_OCR
@@ -127,14 +136,20 @@ class AirScanToPaperlessConfigFlow(ConfigFlow, domain=DOMAIN):
                 vol.Required("paperless"): section(
                     vol.Schema(
                         {
-                            vol.Optional(CONF_PAPERLESS_SERVER_TRACKER): selector.EntitySelector(
+                            vol.Optional(
+                                CONF_PAPERLESS_SERVER_TRACKER
+                            ): selector.EntitySelector(
                                 selector.EntitySelectorConfig(domain="device_tracker")
                             ),
                             vol.Optional(CONF_PAPERLESS_HOST): selector.TextSelector(
-                                selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
+                                selector.TextSelectorConfig(
+                                    type=selector.TextSelectorType.TEXT
+                                )
                             ),
                             vol.Required(CONF_API_KEY): selector.TextSelector(
-                                selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                                selector.TextSelectorConfig(
+                                    type=selector.TextSelectorType.PASSWORD
+                                )
                             ),
                             vol.Optional(
                                 CONF_PAPERLESS_PORT, default=DEFAULT_PAPERLESS_PORT
@@ -172,8 +187,8 @@ class AirScanOptionsFlowHandler(OptionsFlow):
         current_data = self.config_entry.data
 
         if user_input is not None:
-            api_key = user_input[CONF_API_KEY].strip()
-            port = int(user_input[CONF_PAPERLESS_PORT])
+            api_key = str(user_input.get(CONF_API_KEY, "")).strip()
+            port = int(user_input.get(CONF_PAPERLESS_PORT, DEFAULT_PAPERLESS_PORT))
 
             if not api_key:
                 errors[CONF_API_KEY] = "invalid_api_key"
