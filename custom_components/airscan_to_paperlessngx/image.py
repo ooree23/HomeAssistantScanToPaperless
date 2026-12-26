@@ -9,6 +9,7 @@ from homeassistant.components.image import ImageEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.const import EntityCategory
 
 from . import AirScanConfigEntry, ScanToPaperlessRuntime, signal_state_updated
 
@@ -30,6 +31,7 @@ class AirScanScannerImage(ImageEntity):
 
     _attr_has_entity_name = True
     _attr_translation_key = "scanner_icon"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(
             self,
@@ -69,9 +71,12 @@ class AirScanScannerImage(ImageEntity):
     def _handle_update(self) -> None:
         """Refresh image state when icon_uri changes."""
         self._attr_device_info = self._runtime.get_device_info()
-        self._attr_image_url = self._runtime.icon_uri
-        if self._runtime.icon_uri:
+        new_uri = self._runtime.icon_uri
+        if new_uri and new_uri != self._attr_image_url:
+            self._attr_image_url = new_uri
             self._attr_image_last_updated = datetime.now(timezone.utc)
+        elif not new_uri:
+            self._attr_image_url = None
         self.async_write_ha_state()
 
     async def async_image(self) -> bytes | None:
