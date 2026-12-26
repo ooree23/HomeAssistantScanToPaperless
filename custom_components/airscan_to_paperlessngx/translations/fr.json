@@ -99,12 +99,5 @@
       "name": "Réessayer les envois en attente",
       "description": "Renvoie vers Paperless-ngx les PDF enregistrés en file d'attente locale."
     }
-  },
-  "intent": {
-    "scan_document": {
-      "error": "Le scan n'a pas été envoyé à Paperless NGX : {err}",
-      "success_one": "La page scannée a été envoyée vers Paperless NGX.",
-      "success_many": "Le scan de {pages} pages a été envoyé vers Paperless NGX."
-    }
   }
 }

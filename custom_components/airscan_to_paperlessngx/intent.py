@@ -20,9 +20,14 @@ DEFAULT_PAGES = 1
 
 SPEECH_MESSAGES: dict[str, dict[str, str]] = {
     "en": {
-        "error": "The scan could not be sent to Paperless NGX: {err}",
-        "success_one": "The scanned page was sent to Paperless NGX.",
-        "success_many": "The {pages}-page scan was sent to Paperless NGX.",
+        "error": "The scan could not be sent to Paperless-ngx: {err}",
+        "success_one": "The scanned page was sent to Paperless-ngx.",
+        "success_many": "The {pages}-page scan was sent to Paperless-ngx.",
+    },
+    "fr": {
+        "error": "Le scan n'a pas pu être envoyé à Paperless-ngx: {err}",
+        "success_one": "Le scan de la page a bien été envoyé à Paperless-ngx.",
+        "success_many": "Le scan des {pages} pages a bien été envoyé à Paperless-ngx.",
     }
 }
 

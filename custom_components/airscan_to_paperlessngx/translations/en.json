@@ -99,12 +99,5 @@
       "name": "Retry pending uploads",
       "description": "Resends locally queued PDFs to Paperless-ngx."
     }
-  },
-  "intent": {
-    "scan_document": {
-      "error": "The scan could not be sent to Paperless NGX: {err}",
-      "success_one": "The scanned page was sent to Paperless NGX.",
-      "success_many": "The scan of {pages} pages was sent to Paperless NGX."
-    }
   }
 }
