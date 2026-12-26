@@ -83,7 +83,7 @@ class EsclScannerClient:
         caps_url = f"http://{printer_ip}/eSCL/ScannerCapabilities"
         model: str | None = None
         escl_version: str | None = None
-        self.icon_uri = None
+        icon_uri: str | None = None
         try:
             async with self._session.get(
                     caps_url, timeout=aiohttp.ClientTimeout(total=10)
@@ -101,7 +101,7 @@ class EsclScannerClient:
                             escl_version = val
                         elif elem.tag.endswith("IconURI") and icon_uri is None:
                             icon_uri = val
-                            self.icon_uri = icon_uri
+                            _LOGGER.debug(f"Found scanner uri in XML : {val}")
                     if escl_version:
                         self.detected_version = escl_version
                     if icon_uri:

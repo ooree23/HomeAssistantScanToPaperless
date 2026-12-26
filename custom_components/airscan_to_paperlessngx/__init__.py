@@ -260,6 +260,7 @@ class ScanToPaperlessRuntime:
 
         if self.scanner_client.icon_uri and self.scanner_client.icon_uri != self.icon_uri:
             self.icon_uri = self.scanner_client.icon_uri
+            _LOGGER.debug(f"Go image uri : {self.icon_uri}")
             changed = True
 
         if detected_version and detected_version != self.escl_version:
