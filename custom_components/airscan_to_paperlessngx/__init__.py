@@ -161,7 +161,7 @@ class ScanToPaperlessRuntime:
             manufacturer="AirScan eSCL by ooree23",
             model=self.scanner_name,
             hw_version=self.scanner_name,
-            sw_version=f"Paperless {self.paperless_version}",
+            sw_version=f"Paperless {self.paperless_version}" if self.paperless_version else None,
             configuration_url=self._get_paperless_url(),
         )
 
@@ -171,6 +171,7 @@ class ScanToPaperlessRuntime:
 
     def _notify_state_changed(self) -> None:
         """Notify all listening entities that state values changed."""
+        self._sync_device_registry()
         async_dispatcher_send(self.hass, signal_state_updated(self.entry_id))
 
     def _set_step(self, step: str) -> None:
@@ -363,6 +364,15 @@ class ScanToPaperlessRuntime:
             await self._save_counters()
             self._notify_state_changed()
 
+    def _sync_device_registry(self) -> None:
+        """Push updated DeviceInfo attributes to Home Assistant's device registry."""
+        dev_reg = dr.async_get(self.hass)
+        info = self.get_device_info()
+        dev_reg.async_get_or_create(
+            config_entry_id=self.entry_id,
+            **info,
+        )
+
 
 type AirScanConfigEntry = ConfigEntry[ScanToPaperlessRuntime]
 
@@ -424,6 +434,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
 
     await runtime.async_refresh_tracker_info()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    runtime._sync_device_registry()
 
     tracked_entities = [
         entity_id for entity_id in (scanner_tracker, paperless_tracker) if entity_id
