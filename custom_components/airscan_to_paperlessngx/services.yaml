@@ -1,6 +1,7 @@
 scan:
   name: Lancer un scan
   description: Numérise une ou plusieurs pages via eSCL et envoie le PDF vers Paperless-ngx.
+  target: {}
   fields:
     pages:
       name: Nombre de pages
@@ -13,10 +14,9 @@ scan:
           step: 1
           mode: box
     delay_seconds:
-      name: Pause entre deux pages
+      name: Pause entre deux pages (sec)
       description: Temps d'attente en secondes entre deux pages avant le scan suivant.
       default: 15
-      unit_of_measurement: s
       selector:
         number:
           min: 0
@@ -27,3 +27,4 @@ scan:
 retry_pending:
   name: Réessayer les envois en attente
   description: Renvoie vers Paperless-ngx les PDF enregistrés en file d'attente locale.
+  target: {}
