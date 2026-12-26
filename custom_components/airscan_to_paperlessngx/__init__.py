@@ -61,7 +61,7 @@ from .services.paperless_client import PaperlessClient
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = [Platform.BUTTON, Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.BUTTON, Platform.SENSOR, Platform.IMAGE, Platform.SELECT]
 
 ATTR_DELAY_SECONDS = "delay_seconds"
 
@@ -131,6 +131,7 @@ class ScanToPaperlessRuntime:
     current_step: str = STEP_IDLE
     total_scanned: int = 0
     total_sent: int = 0
+    icon_uri: str | None = None
 
     def _get_paperless_url(self) -> str | None:
         """Build the Paperless-ngx web UI URL if host/IP is available."""
@@ -158,7 +159,7 @@ class ScanToPaperlessRuntime:
             identifiers={(DOMAIN, self.entry_id)},
             connections=connections,
             name=DEFAULT_NAME,
-            manufacturer="AirScan eSCL by ooree23",
+            manufacturer=None,
             model=self.scanner_name,
             hw_version=self.scanner_name,
             sw_version=f"Paperless {self.paperless_version}" if self.paperless_version else None,
@@ -255,6 +256,10 @@ class ScanToPaperlessRuntime:
         )
         if new_name and new_name != self.scanner_name:
             self.scanner_name = new_name
+            changed = True
+
+        if self.scanner_client.icon_uri and self.scanner_client.icon_uri != self.icon_uri:
+            self.icon_uri = self.scanner_client.icon_uri
             changed = True
 
         if detected_version and detected_version != self.escl_version:

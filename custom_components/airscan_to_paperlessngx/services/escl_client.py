@@ -64,6 +64,7 @@ class EsclScannerClient:
         self.version = version
         self.content_type = content_type
         self.detected_version: str | None = None
+        self.icon_uri: str | None = None
 
     def set_scan_settings(
             self,
@@ -82,6 +83,7 @@ class EsclScannerClient:
         caps_url = f"http://{printer_ip}/eSCL/ScannerCapabilities"
         model: str | None = None
         escl_version: str | None = None
+        self.icon_uri = None
         try:
             async with self._session.get(
                     caps_url, timeout=aiohttp.ClientTimeout(total=10)
@@ -97,8 +99,13 @@ class EsclScannerClient:
                             model = val
                         elif elem.tag.endswith("Version") and escl_version is None:
                             escl_version = val
+                        elif elem.tag.endswith("IconURI") and icon_uri is None:
+                            icon_uri = val
+                            self.icon_uri = icon_uri
                     if escl_version:
                         self.detected_version = escl_version
+                    if icon_uri:
+                        self.icon_uri = icon_uri
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("Impossible de lire ScannerCapabilities (%s) : %s", caps_url, err)
         return model, escl_version

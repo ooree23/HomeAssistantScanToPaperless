@@ -14,6 +14,7 @@ from homeassistant.components.sensor import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.const import EntityCategory
 
 from . import AirScanConfigEntry, ScanToPaperlessRuntime, signal_state_updated
 from .const import STEP_IDLE, STEP_SCANNING, STEP_UPLOADING
@@ -32,6 +33,7 @@ SENSOR_DESCRIPTIONS: tuple[AirScanSensorDescription, ...] = (
         translation_key="scanner_name",
         icon="mdi:scanner",
         value_fn=lambda rt: rt.scanner_name,
+        entity_category=EntityCategory.DIAGNOSTIC,
     ),
     AirScanSensorDescription(
         key="current_step",
@@ -66,7 +68,15 @@ SENSOR_DESCRIPTIONS: tuple[AirScanSensorDescription, ...] = (
         key="paperless_version",
         translation_key="paperless_version",
         icon="mdi:tag-outline",
+        entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda rt: rt.paperless_version,
+    ),
+    AirScanSensorDescription(
+        key="escl_version",
+        translation_key="escl_version",
+        icon="mdi:file-document-check-outline",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda rt: rt.escl_version,
     ),
 )
 

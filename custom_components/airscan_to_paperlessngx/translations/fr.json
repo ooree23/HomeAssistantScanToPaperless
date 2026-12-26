@@ -72,6 +72,19 @@
       },
       "paperless_version": {
         "name": "Version du serveur paperless-ngx"
+      },
+      "escl_version": {
+        "name": "Version de AirScan/eSCL"
+      }
+    },
+    "image": {
+      "scanner_icon": {
+        "name": "Illustration du scanner"
+      }
+    },
+    "select": {
+      "content_type": {
+        "name": "Type de contenu"
       }
     },
     "button": {
