@@ -41,30 +41,8 @@ or simply click on this button :
 
 ### Requirements
 
-1. A `device_tracker` entity that has the IP address of your scanner as **a "ip" attribute**.  
-   It allows to use a dynamic IP address for your scanner, usually thanks to your router
-   integration.  
-   
-   <details>
-        <summary>You don't have a device tracker? Use static IP and a home made device_tracker. See more...</summary>
-        <div>
-           <hr/>
-           If you have no device_tracker to find the IP from, you can force static IP for your scanner on your routeur.<br/>
-           In this case, you can create a virtual `device_tracker` in your `configuration.yaml`, containing this static IP address.<br/>
-           <pre><code class="language-yaml">template:
-     - device_tracker:
-         - name: "My scanner tracker with static IP"
-           unique_id: my_scanner_virtual_tracker
-           in_zones: "{{ ['zone.home'] }}"
-           attributes:
-             ip: "192.168.1.50"
-             mac: "AA:BB:CC:DD:EE:FF"</code></pre>
-           <hr/>
-        </div>
-   </details>
-
-
-2. A second `device_tracker` that targets the server hosting your Paperless-gnx instance.
+1. A scanner that supports AirScanner (eSCL)
+2. A Paperless-gnx hosted somewhere with an API key
 
 
 ### Setting the bridge

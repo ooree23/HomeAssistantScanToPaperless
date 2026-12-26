@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+from homeassistant.data_entry_flow import section
 
 import voluptuous as vol
 
@@ -108,36 +109,48 @@ class AirScanToPaperlessConfigFlow(ConfigFlow, domain=DOMAIN):
 
         schema = vol.Schema(
             {
-                vol.Optional(CONF_SCANNER_TRACKER): selector.EntitySelector(
-                    selector.EntitySelectorConfig(domain="device_tracker")
-                ),
-                vol.Optional(CONF_SCANNER_HOST): selector.TextSelector(
-                    selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
-                ),
-                vol.Optional(CONF_PAPERLESS_SERVER_TRACKER): selector.EntitySelector(
-                    selector.EntitySelectorConfig(domain="device_tracker")
-                ),
-                vol.Optional(CONF_PAPERLESS_HOST): selector.TextSelector(
-                    selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
-                ),
-                vol.Required(CONF_API_KEY): selector.TextSelector(
-                    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
-                ),
-                vol.Optional(
-                    CONF_PAPERLESS_PORT, default=DEFAULT_PAPERLESS_PORT
-                ): selector.NumberSelector(
-                    selector.NumberSelectorConfig(
-                        min=1,
-                        max=65535,
-                        mode=selector.NumberSelectorMode.BOX,
+                vol.Required("scanner"): section(
+                    vol.Schema(
+                        {
+                            vol.Optional(CONF_SCANNER_TRACKER): selector.EntitySelector(
+                                selector.EntitySelectorConfig(domain="device_tracker")
+                            ),
+                            vol.Optional(CONF_SCANNER_HOST): selector.TextSelector(
+                                selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
+                            ),
+                            vol.Optional(
+                                CONF_SYNC_SCANNER_OCR, default=DEFAULT_SYNC_SCANNER_OCR
+                            ): selector.BooleanSelector(),
+                        }
                     )
                 ),
-                vol.Optional(
-                    CONF_PAPERLESS_SSL, default=DEFAULT_PAPERLESS_SSL
-                ): selector.BooleanSelector(),
-                vol.Optional(
-                    CONF_SYNC_SCANNER_OCR, default=DEFAULT_SYNC_SCANNER_OCR
-                ): selector.BooleanSelector(),
+                vol.Required("paperless"): section(
+                    vol.Schema(
+                        {
+                            vol.Optional(CONF_PAPERLESS_SERVER_TRACKER): selector.EntitySelector(
+                                selector.EntitySelectorConfig(domain="device_tracker")
+                            ),
+                            vol.Optional(CONF_PAPERLESS_HOST): selector.TextSelector(
+                                selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
+                            ),
+                            vol.Required(CONF_API_KEY): selector.TextSelector(
+                                selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                            ),
+                            vol.Optional(
+                                CONF_PAPERLESS_PORT, default=DEFAULT_PAPERLESS_PORT
+                            ): selector.NumberSelector(
+                                selector.NumberSelectorConfig(
+                                    min=1,
+                                    max=65535,
+                                    mode=selector.NumberSelectorMode.BOX,
+                                )
+                            ),
+                            vol.Optional(
+                                CONF_PAPERLESS_SSL, default=DEFAULT_PAPERLESS_SSL
+                            ): selector.BooleanSelector(),
+                        }
+                    )
+                ),
             }
         )
 
