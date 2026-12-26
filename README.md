@@ -50,10 +50,10 @@ or simply click on this button :
 1. Add new integration, and search for "AirScan to Paperless-ngx",  
   or simply use the below button :<br><br>
   [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=airscan_to_paperlessngx)<br><br>
-2. Fill out the form, with the two trackers, the API key for Paperless-ngx, and its port.
-3. You're done, you can as a scan, that will create (merged) PDFs, and try to send them to Paperless.
+2. Fill out the form, with the two trackers (or IP or domain), the API key for Paperless-ngx, and its port.
+3. You're done, you can start a scan (with buttons, or voice intent) ! It will create (pages merged) PDFs, and try to send this new PDF to Paperless.
 
-> If Paperless-ngx is down or rejets the document, the PDF stay stored in `config\airscan_to_paperlessngx\pending_scans` for later retries.
+> If Paperless-ngx is down or rejets the document, the PDF is stored in `config\airscan_to_paperlessngx\pending_scans` for later retries.
 
 
 ## Devices, sensors, dashboard
