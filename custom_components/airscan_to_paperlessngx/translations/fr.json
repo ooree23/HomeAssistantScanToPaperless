@@ -85,6 +85,9 @@
     "select": {
       "content_type": {
         "name": "Type de contenu"
+      },
+      "resolution": {
+        "name": "Résolution du scan"
       }
     },
     "button": {

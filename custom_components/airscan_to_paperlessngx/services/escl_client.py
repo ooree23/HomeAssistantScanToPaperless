@@ -65,18 +65,23 @@ class EsclScannerClient:
         self.content_type = content_type
         self.detected_version: str | None = None
         self.icon_uri: str | None = None
+        self.supported_resolutions: list[str] = ["300x300"]
+        self.resolution: str = "300x300"
 
     def set_scan_settings(
             self,
             *,
             version: str | None = None,
             content_type: str | None = None,
+            resolution: str | None = None,
     ) -> None:
         """Update default version and/or content_type used for scan jobs."""
         if version:
             self.version = version
         if content_type:
             self.content_type = content_type
+        if resolution:
+            self.resolution = resolution
 
     async def async_get_scanner_details(self, printer_ip: str) -> tuple[str | None, str | None]:
         """Fetch (MakeAndModel, Version) from /eSCL/ScannerCapabilities."""
@@ -84,6 +89,7 @@ class EsclScannerClient:
         model: str | None = None
         escl_version: str | None = None
         icon_uri: str | None = None
+        resolutions: list[str] = []
         try:
             async with self._session.get(
                     caps_url, timeout=aiohttp.ClientTimeout(total=10)
@@ -102,10 +108,30 @@ class EsclScannerClient:
                         elif elem.tag.endswith("IconURI") and icon_uri is None:
                             icon_uri = val
                             _LOGGER.debug(f"Found scanner uri in XML : {val}")
+                        elif elem.tag.endswith("DiscreteResolution"):
+                            _LOGGER.debug("Found DiscreteResolution tree XML")
+                            x_val: str | None = None
+                            y_val: str | None = None
+                            for sub in elem.iter():
+                                if not sub.text or not sub.text.strip():
+                                    continue
+                                txt = sub.text.strip()
+                                if sub.tag.endswith("XResolution"):
+                                    x_val = txt
+                                elif sub.tag.endswith("YResolution"):
+                                    y_val = txt
+                            if x_val and y_val:
+                                pair = f"{x_val}x{y_val}"
+                                if pair not in resolutions:
+                                    resolutions.append(pair)
                     if escl_version:
                         self.detected_version = escl_version
                     if icon_uri:
                         self.icon_uri = icon_uri
+                    if resolutions:
+                        self.supported_resolutions = resolutions
+                        if self.resolution not in self.supported_resolutions:
+                            self.resolution = "300x300" if "300x300" in resolutions else resolutions[0]
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("Impossible de lire ScannerCapabilities (%s) : %s", caps_url, err)
         return model, escl_version
@@ -274,10 +300,24 @@ class EsclScannerClient:
             return scan_xml
         effective_version = version or self.detected_version or self.version
         effective_content_type = content_type or self.content_type
+        x_res, y_res = self._parse_resolution(self.resolution)
         return build_scan_settings_xml(
             version=effective_version,
             content_type=effective_content_type,
+            x_resolution=x_res,
+            y_resolution=y_res,
         )
+
+    @staticmethod
+    def _parse_resolution(resolution: str | None) -> tuple[int, int]:
+        """Convert '300x300' into (300, 300) with fallback."""
+        if resolution and "x" in resolution:
+            parts = resolution.lower().split("x", 1)
+            try:
+                return int(parts[0]), int(parts[1])
+            except ValueError:
+                pass
+        return 300, 300
 
     async def _async_scan_single_page(
             self,

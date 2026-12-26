@@ -26,6 +26,7 @@ from homeassistant.helpers.event import (
     async_track_time_interval,
 )
 from homeassistant.helpers.storage import Store
+from dataclasses import dataclass, field
 
 from .const import (
     CONF_CONTENT_TYPE,
@@ -132,6 +133,8 @@ class ScanToPaperlessRuntime:
     total_scanned: int = 0
     total_sent: int = 0
     icon_uri: str | None = None
+    resolution: str = "300x300"
+    supported_resolutions: list[str] = field(default_factory=lambda: ["300x300"])
 
     def _get_paperless_url(self) -> str | None:
         """Build the Paperless-ngx web UI URL if host/IP is available."""
@@ -266,6 +269,15 @@ class ScanToPaperlessRuntime:
         if detected_version and detected_version != self.escl_version:
             self.escl_version = detected_version
             self.scanner_client.set_scan_settings(version=detected_version)
+
+        new_resolutions = list(self.scanner_client.supported_resolutions)
+        if new_resolutions and new_resolutions != self.supported_resolutions:
+            self.supported_resolutions = new_resolutions
+            changed = True
+
+        if self.scanner_client.resolution and self.scanner_client.resolution != self.resolution:
+            self.resolution = self.scanner_client.resolution
+            changed = True
 
         if changed:
             self._notify_state_changed()
