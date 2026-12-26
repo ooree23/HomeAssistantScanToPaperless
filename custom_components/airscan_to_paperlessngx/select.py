@@ -9,7 +9,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import AirScanConfigEntry, ScanToPaperlessRuntime, signal_state_updated
-from .const import CONTENT_TYPE_OPTIONS
+from .const import CONTENT_TYPE_OPTIONS, CONF_CONTENT_TYPE
 
 
 async def async_setup_entry(
@@ -36,6 +36,7 @@ class AirScanContentTypeSelect(SelectEntity):
             runtime: ScanToPaperlessRuntime,
     ) -> None:
         """Initialize the select entity."""
+        self._entry = entry
         self._runtime = runtime
         self._attr_unique_id = f"{entry.entry_id}_content_type"
         self._attr_device_info = runtime.get_device_info()
@@ -51,6 +52,11 @@ class AirScanContentTypeSelect(SelectEntity):
             return
         self._runtime.content_type = option
         self._runtime.scanner_client.set_scan_settings(content_type=option)
+        if self._entry.data.get(CONF_CONTENT_TYPE) != option:
+            self.hass.config_entries.async_update_entry(
+                self._entry,
+                data={**self._entry.data, CONF_CONTENT_TYPE: option},
+            )
         self._runtime._notify_state_changed()
 
     async def async_added_to_hass(self) -> None:
