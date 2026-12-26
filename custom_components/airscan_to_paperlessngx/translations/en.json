@@ -72,6 +72,22 @@
       },
       "paperless_version": {
         "name": "Paperless-ngx server version"
+      },
+      "escl_version": {
+        "name": "AirScan/eSCL version"
+      }
+    },
+    "image": {
+      "scanner_icon": {
+        "name": "Scanner picture"
+      }
+    },
+    "select": {
+      "content_type": {
+        "name": "Content type"
+      },
+      "resolution": {
+        "name": "Scan resolution"
       }
     },
     "button": {

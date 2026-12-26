@@ -26,6 +26,7 @@ from homeassistant.helpers.event import (
     async_track_time_interval,
 )
 from homeassistant.helpers.storage import Store
+from dataclasses import dataclass, field
 
 from .const import (
     CONF_CONTENT_TYPE,
@@ -61,7 +62,7 @@ from .services.paperless_client import PaperlessClient
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = [Platform.BUTTON, Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.BUTTON, Platform.SENSOR, Platform.IMAGE, Platform.SELECT]
 
 ATTR_DELAY_SECONDS = "delay_seconds"
 
@@ -131,6 +132,9 @@ class ScanToPaperlessRuntime:
     current_step: str = STEP_IDLE
     total_scanned: int = 0
     total_sent: int = 0
+    icon_uri: str | None = None
+    resolution: str = "300x300"
+    supported_resolutions: list[str] = field(default_factory=lambda: ["300x300"])
 
     def _get_paperless_url(self) -> str | None:
         """Build the Paperless-ngx web UI URL if host/IP is available."""
@@ -158,10 +162,10 @@ class ScanToPaperlessRuntime:
             identifiers={(DOMAIN, self.entry_id)},
             connections=connections,
             name=DEFAULT_NAME,
-            manufacturer="AirScan eSCL by ooree23",
+            manufacturer=None,
             model=self.scanner_name,
             hw_version=self.scanner_name,
-            sw_version=f"Paperless {self.paperless_version}",
+            sw_version=f"Paperless {self.paperless_version}" if self.paperless_version else None,
             configuration_url=self._get_paperless_url(),
         )
 
@@ -171,6 +175,7 @@ class ScanToPaperlessRuntime:
 
     def _notify_state_changed(self) -> None:
         """Notify all listening entities that state values changed."""
+        self._sync_device_registry()
         async_dispatcher_send(self.hass, signal_state_updated(self.entry_id))
 
     def _set_step(self, step: str) -> None:
@@ -256,9 +261,23 @@ class ScanToPaperlessRuntime:
             self.scanner_name = new_name
             changed = True
 
+        if self.scanner_client.icon_uri and self.scanner_client.icon_uri != self.icon_uri:
+            self.icon_uri = self.scanner_client.icon_uri
+            _LOGGER.debug(f"Go image uri : {self.icon_uri}")
+            changed = True
+
         if detected_version and detected_version != self.escl_version:
             self.escl_version = detected_version
             self.scanner_client.set_scan_settings(version=detected_version)
+
+        new_resolutions = list(self.scanner_client.supported_resolutions)
+        if new_resolutions and new_resolutions != self.supported_resolutions:
+            self.supported_resolutions = new_resolutions
+            changed = True
+
+        if self.scanner_client.resolution and self.scanner_client.resolution != self.resolution:
+            self.resolution = self.scanner_client.resolution
+            changed = True
 
         if changed:
             self._notify_state_changed()
@@ -363,6 +382,15 @@ class ScanToPaperlessRuntime:
             await self._save_counters()
             self._notify_state_changed()
 
+    def _sync_device_registry(self) -> None:
+        """Push updated DeviceInfo attributes to Home Assistant's device registry."""
+        dev_reg = dr.async_get(self.hass)
+        info = self.get_device_info()
+        dev_reg.async_get_or_create(
+            config_entry_id=self.entry_id,
+            **info,
+        )
+
 
 type AirScanConfigEntry = ConfigEntry[ScanToPaperlessRuntime]
 
@@ -424,6 +452,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
 
     await runtime.async_refresh_tracker_info()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    runtime._sync_device_registry()
 
     tracked_entities = [
         entity_id for entity_id in (scanner_tracker, paperless_tracker) if entity_id
