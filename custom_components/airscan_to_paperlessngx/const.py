@@ -5,8 +5,10 @@ from datetime import timedelta
 DOMAIN = "airscan_to_paperlessngx"
 DEFAULT_NAME = "AirScan to Paperless-ngx"
 
-CONF_PRINTER_TRACKER = "printer_tracker"
+CONF_SCANNER_TRACKER = "scanner_tracker"
+CONF_SCANNER_HOST = "scanner_host"
 CONF_PAPERLESS_SERVER_TRACKER = "paperless_server_tracker"
+CONF_PAPERLESS_HOST = "paperless_host"
 CONF_PAPERLESS_PORT = "paperless_port"
 CONF_PAPERLESS_SSL = "paperless_ssl"
 CONF_SYNC_SCANNER_OCR = "sync_scanner_ocr"
@@ -27,17 +29,3 @@ STORAGE_VERSION = 1
 STEP_IDLE = "idle"
 STEP_SCANNING = "scanning"
 STEP_UPLOADING = "uploading"
-SCAN_SETTINGS_XML = """<?xml version="1.0" encoding="UTF-8"?>
-<scan:ScanSettings xmlns:scan="http://schemas.hp.com/imaging/escl/2011/05/03"
-                   xmlns:pwg="http://www.pwg.org/schemas/2010/12/sm">
-  <pwg:Version>2.63</pwg:Version>
-  <scan:Intent>Document</scan:Intent>
-  <pwg:InputSource>Platen</pwg:InputSource>
-  <pwg:ContentType>TextAndPhoto</pwg:ContentType>
-  <scan:ColorMode>RGB24</scan:ColorMode>
-  <scan:XResolution>300</scan:XResolution>
-  <scan:YResolution>300</scan:YResolution>
-  <pwg:DocumentFormat>application/pdf</pwg:DocumentFormat>
-  <scan:DocumentFormatExt>application/pdf</scan:DocumentFormatExt>
-</scan:ScanSettings>
-"""

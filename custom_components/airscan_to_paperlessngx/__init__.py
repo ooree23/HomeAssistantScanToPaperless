@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 import logging
 from pathlib import Path
+from urllib.parse import urlparse
 
 import aiohttp
 import voluptuous as vol
@@ -25,10 +26,12 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.storage import Store
 
 from .const import (
+    CONF_PAPERLESS_HOST,
     CONF_PAPERLESS_PORT,
     CONF_PAPERLESS_SERVER_TRACKER,
     CONF_PAPERLESS_SSL,
-    CONF_PRINTER_TRACKER,
+    CONF_SCANNER_HOST,
+    CONF_SCANNER_TRACKER,
     CONF_SYNC_SCANNER_OCR,
     DEFAULT_NAME,
     DEFAULT_PAPERLESS_PORT,
@@ -47,7 +50,10 @@ from .const import (
 )
 from .intent import async_setup_intents
 from .services.custom_sentences_installer import install_sentences
-from .services.escl_client import EsclScannerClient
+from .services.escl_client import (
+    DEFAULT_ESCL_VERSION,
+    EsclScannerClient,
+)
 from .services.paperless_client import PaperlessClient
 
 _LOGGER = logging.getLogger(__name__)
@@ -71,6 +77,25 @@ SCAN_SERVICE_SCHEMA = vol.Schema(
 )
 
 
+def _clean_host(raw_host: str | None) -> str | None:
+    """Normalize an IP address or hostname/domain string."""
+    if not raw_host:
+        return None
+    cleaned = raw_host.strip()
+    if not cleaned:
+        return None
+    if "://" in cleaned:
+        parsed = urlparse(cleaned)
+        if parsed.hostname:
+            return parsed.hostname
+    return cleaned.split("/")[0].strip() or None
+
+
+def _content_type_for_ocr(sync_scanner_ocr: bool) -> str:
+    """Choose eSCL ContentType based on whether OCR/text sync is enabled."""
+    return "TextAndPhoto" if sync_scanner_ocr else "Photo"
+
+
 def signal_state_updated(entry_id: str) -> str:
     """Return dispatcher signal name for a config entry."""
     return f"{DOMAIN}_state_updated_{entry_id}"
@@ -83,8 +108,10 @@ class ScanToPaperlessRuntime:
     hass: HomeAssistant
     entry_id: str
     session: aiohttp.ClientSession
-    printer_tracker: str
-    paperless_server_tracker: str
+    scanner_tracker: str | None
+    scanner_host: str | None
+    paperless_server_tracker: str | None
+    paperless_host: str | None
     pending_dir: Path
     store: Store[dict[str, int]]
     scanner_client: EsclScannerClient
@@ -93,14 +120,15 @@ class ScanToPaperlessRuntime:
     printer_mac: str | None = None
     paperless_server_mac: str | None = None
     paperless_version: str | None = None
+    escl_version: str = DEFAULT_ESCL_VERSION
     current_step: str = STEP_IDLE
     total_scanned: int = 0
     total_sent: int = 0
 
     def _get_paperless_url(self) -> str | None:
-        """Build the Paperless-ngx web UI URL if IP is available."""
-        server_ip = self._get_entity_ip(self.paperless_server_tracker)
-        if not server_ip:
+        """Build the Paperless-ngx web UI URL if host/IP is available."""
+        server_host = self._get_paperless_host()
+        if not server_host:
             return None
 
         use_ssl = bool(getattr(self.paperless_client, "ssl", DEFAULT_PAPERLESS_SSL))
@@ -108,7 +136,7 @@ class ScanToPaperlessRuntime:
         scheme = "https" if use_ssl else "http"
 
         default_port = 443 if use_ssl else 80
-        host_part = server_ip if port == default_port else f"{server_ip}:{port}"
+        host_part = server_host if port == default_port else f"{server_host}:{port}"
         return f"{scheme}://{host_part}"
 
     def get_device_info(self) -> DeviceInfo:
@@ -152,8 +180,10 @@ class ScanToPaperlessRuntime:
             }
         )
 
-    def _get_entity_ip(self, entity_id: str) -> str | None:
+    def _get_entity_ip(self, entity_id: str | None) -> str | None:
         """Extract IP address from a device_tracker entity if available."""
+        if not entity_id:
+            return None
         state = self.hass.states.get(entity_id)
         if state is None or state.state in ("unavailable", "unknown"):
             return None
@@ -163,8 +193,10 @@ class ScanToPaperlessRuntime:
                 return ip_val.strip()
         return None
 
-    def _get_entity_mac(self, entity_id: str) -> str | None:
+    def _get_entity_mac(self, entity_id: str | None) -> str | None:
         """Extract MAC address from a device_tracker entity if available."""
+        if not entity_id:
+            return None
         state = self.hass.states.get(entity_id)
         if state is None or state.state in ("unavailable", "unknown"):
             return None
@@ -174,21 +206,33 @@ class ScanToPaperlessRuntime:
                 return mac_val.strip().lower().replace("-", ":")
         return None
 
+    def _get_scanner_host(self) -> str | None:
+        """Resolve printer IP or domain/hostname."""
+        if self.scanner_host:
+            return _clean_host(self.scanner_host)
+        return self._get_entity_ip(self.scanner_tracker)
+
+    def _get_paperless_host(self) -> str | None:
+        """Resolve Paperless server IP or domain/hostname."""
+        if self.paperless_host:
+            return _clean_host(self.paperless_host)
+        return self._get_entity_ip(self.paperless_server_tracker)
+
     def _sync_paperless_ip(self) -> str | None:
-        """Sync Paperless client IP from tracker and return it."""
-        server_ip = self._get_entity_ip(self.paperless_server_tracker)
-        self.paperless_client.set_server_ip(server_ip)
-        return server_ip
+        """Sync Paperless client host/IP and return it."""
+        server_host = self._get_paperless_host()
+        self.paperless_client.set_server_ip(server_host)
+        return server_host
 
     async def async_refresh_scanner_name(self) -> None:
-        """Refresh scanner name and MAC address from tracker/eSCL."""
-        printer_ip = self._get_entity_ip(self.printer_tracker)
-        if not printer_ip:
+        """Refresh scanner name, eSCL version, and MAC address from tracker/eSCL."""
+        scanner_host = self._get_scanner_host()
+        if not scanner_host:
             return
 
         changed = False
 
-        new_mac = self._get_entity_mac(self.printer_tracker)
+        new_mac = self._get_entity_mac(self.scanner_tracker)
         if new_mac and new_mac != self.printer_mac:
             self.printer_mac = new_mac
             changed = True
@@ -198,10 +242,16 @@ class ScanToPaperlessRuntime:
             self.paperless_server_mac = new_paperless_mac
             changed = True
 
-        new_name = await self.scanner_client.async_get_scanner_info(printer_ip)
+        new_name, detected_version = await self.scanner_client.async_get_scanner_details(
+            scanner_host
+        )
         if new_name and new_name != self.scanner_name:
             self.scanner_name = new_name
             changed = True
+
+        if detected_version and detected_version != self.escl_version:
+            self.escl_version = detected_version
+            self.scanner_client.set_scan_settings(version=detected_version)
 
         if changed:
             self._notify_state_changed()
@@ -227,20 +277,26 @@ class ScanToPaperlessRuntime:
             delay_seconds: float = DEFAULT_DELAY_SECONDS,
     ) -> None:
         """Scan 1 or more pages via eSCL and send PDF(s) to Paperless-ngx."""
-        printer_ip = self._get_entity_ip(self.printer_tracker)
-        if not printer_ip:
+        scanner_host = self._get_scanner_host()
+        if not scanner_host:
+            source_desc = self.scanner_tracker or self.scanner_host or "inconnu"
             raise HomeAssistantError(
-                f"Impossible de récupérer l'IP de l'imprimante via '{self.printer_tracker}'."
+                f"Impossible de récupérer l'adresse de l'imprimante via '{source_desc}'."
             )
 
         await self.async_refresh_scanner_name()
+        content_type = _content_type_for_ocr(
+            bool(getattr(self.paperless_client, "sync_extracted_content", DEFAULT_SYNC_SCANNER_OCR))
+        )
 
         self._set_step(STEP_SCANNING)
         try:
             merged_pdf, pages_count = await self.scanner_client.async_scan_merged_pdf(
-                printer_ip,
+                scanner_host,
                 max_pages=pages,
                 inter_page_delay_s=delay_seconds,
+                version=self.escl_version,
+                content_type=content_type,
             )
         except Exception:
             self._set_step(STEP_IDLE)
@@ -250,15 +306,15 @@ class ScanToPaperlessRuntime:
         await self._save_counters()
         self._notify_state_changed()
 
-        server_ip = self._sync_paperless_ip()
-        if not server_ip:
+        server_host = self._sync_paperless_ip()
+        if not server_host:
             self.paperless_client.save_pending_pdf(
                 merged_pdf, reason="paperless_ip_unavailable"
             )
             self._set_step(STEP_IDLE)
             self._notify_state_changed()
             raise HomeAssistantError(
-                "IP du serveur Paperless indisponible : le PDF a été mis en attente locale."
+                "Adresse du serveur Paperless indisponible : le PDF a été mis en attente locale."
             )
 
         self._set_step(STEP_UPLOADING)
@@ -285,8 +341,8 @@ class ScanToPaperlessRuntime:
 
     async def async_retry_pending(self) -> None:
         """Retry sending any locally queued PDFs to Paperless-ngx."""
-        server_ip = self._sync_paperless_ip()
-        if not server_ip:
+        server_host = self._sync_paperless_ip()
+        if not server_host:
             return
 
         self._set_step(STEP_UPLOADING)
@@ -322,13 +378,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
     store: Store[dict[str, int]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}_{entry.entry_id}")
     saved_data = await store.async_load() or {}
 
-    printer_tracker = entry.data[CONF_PRINTER_TRACKER]
-    paperless_tracker = entry.data[CONF_PAPERLESS_SERVER_TRACKER]
+    scanner_tracker = entry.data.get(CONF_SCANNER_TRACKER)
+    scanner_host = entry.data.get(CONF_SCANNER_HOST)
+    paperless_tracker = entry.data.get(CONF_PAPERLESS_SERVER_TRACKER)
+    paperless_host = entry.data.get(CONF_PAPERLESS_HOST)
     sync_scanner_ocr = bool(
         entry.data.get(CONF_SYNC_SCANNER_OCR, DEFAULT_SYNC_SCANNER_OCR)
     )
 
-    scanner_client = EsclScannerClient(session)
+    scanner_client = EsclScannerClient(
+        session,
+        version=DEFAULT_ESCL_VERSION,
+        content_type=_content_type_for_ocr(sync_scanner_ocr),
+    )
     paperless_client = PaperlessClient(
         session=session,
         server_ip=None,
@@ -343,8 +405,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
         hass=hass,
         entry_id=entry.entry_id,
         session=session,
-        printer_tracker=printer_tracker,
+        scanner_tracker=scanner_tracker,
+        scanner_host=scanner_host,
         paperless_server_tracker=paperless_tracker,
+        paperless_host=paperless_host,
         pending_dir=pending_dir,
         store=store,
         scanner_client=scanner_client,
@@ -357,18 +421,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
     await runtime.async_refresh_tracker_info()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
-    @callback
-    def _on_tracker_changed(_event: Event[EventStateChangedData]) -> None:
-        """Refresh scanner/Paperless info when tracker entities change."""
-        hass.async_create_task(runtime.async_refresh_tracker_info())
+    tracked_entities = [
+        entity_id for entity_id in (scanner_tracker, paperless_tracker) if entity_id
+    ]
+    if tracked_entities:
 
-    entry.async_on_unload(
-        async_track_state_change_event(
-            hass,
-            [printer_tracker, paperless_tracker],
-            _on_tracker_changed,
+        @callback
+        def _on_tracker_changed(_event: Event[EventStateChangedData]) -> None:
+            """Refresh scanner/Paperless info when tracker entities change."""
+            hass.async_create_task(runtime.async_refresh_tracker_info())
+
+        entry.async_on_unload(
+            async_track_state_change_event(
+                hass,
+                tracked_entities,
+                _on_tracker_changed,
+            )
         )
-    )
 
     async def _handle_scan(call: ServiceCall) -> None:
         pages = int(call.data.get(SERVICE_PARAM_PAGES, DEFAULT_PAGES))

@@ -3,19 +3,49 @@
     "step": {
       "user": {
         "title": "AirScan to Paperless-ngx",
-        "data": {
-          "printer_tracker": "Printer tracker",
-          "paperless_server_tracker": "Paperless-ngx server tracker",
-          "api_key": "API key",
-          "paperless_port": "Port",
-          "paperless_ssl": "Use HTTPS (SSL)",
-          "sync_scanner_ocr": "Sync scanner OCR text"
+        "description": "Configure your eSCL scanner and your Paperless-ngx server. For each device, provide either a tracker or an IP address or domain.",
+        "sections": {
+          "scanner": {
+            "name": "Scanner (eSCL)",
+            "description": "Fill in only one of the two address fields below.",
+            "data": {
+              "scanner_tracker": "Scanner tracker",
+              "scanner_host": "Scanner IP or domain",
+              "sync_scanner_ocr": "Optimize scanner OCR"
+            },
+            "data_description": {
+              "scanner_tracker": "Optional if an IP or domain is provided.",
+              "scanner_host": "Example: 192.168.1.50 or scanner.local",
+              "sync_scanner_ocr": "Asks the scanner to better emphasize text for OCR."
+            }
+          },
+          "paperless": {
+            "name": "Paperless-ngx server",
+            "description": "Fill in only one of the two address fields below.",
+            "data": {
+              "paperless_server_tracker": "Paperless-ngx server tracker",
+              "paperless_host": "Paperless-ngx server IP or domain",
+              "api_key": "API key",
+              "paperless_port": "Port",
+              "paperless_ssl": "Use HTTPS (SSL)"
+            },
+            "data_description": {
+              "paperless_server_tracker": "Optional if an IP or domain is provided.",
+              "paperless_host": "Example: 192.168.1.100 or paperless.yourdomain.com",
+              "api_key": "Authentication token generated in Paperless-ngx.",
+              "paperless_port": "Server listening port (8000 by default)."
+            }
+          }
         }
       }
     },
     "error": {
       "invalid_api_key": "Invalid API key",
-      "invalid_port": "Invalid port"
+      "invalid_port": "Invalid port",
+      "missing_printer_target": "Provide either a tracker or an IP/domain for the scanner",
+      "both_printer_set": "Provide either a tracker or an IP/domain for the scanner, not both",
+      "missing_paperless_target": "Provide either a tracker or an IP/domain for Paperless-ngx",
+      "both_paperless_set": "Provide either a tracker or an IP/domain for Paperless-ngx, not both"
     }
   },
   "entity": {
