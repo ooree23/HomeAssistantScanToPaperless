@@ -55,6 +55,8 @@ from .services.escl_client import (
     EsclScannerClient,
 )
 from .services.paperless_client import PaperlessClient
+import homeassistant.helpers.config_validation as cv
+
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -65,6 +67,7 @@ ATTR_DELAY_SECONDS = "delay_seconds"
 DEFAULT_PAGES = 1
 DEFAULT_DELAY_SECONDS = 15
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 SCAN_SERVICE_SCHEMA = vol.Schema(
     {
         vol.Optional(SERVICE_PARAM_PAGES, default=DEFAULT_PAGES): vol.All(
