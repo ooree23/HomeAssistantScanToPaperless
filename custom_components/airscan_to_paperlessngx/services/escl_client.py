@@ -13,10 +13,11 @@ import aiohttp
 
 from homeassistant.exceptions import HomeAssistantError
 
+from ..const import DEFAULT_CONTENT_TYPE
+
 _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_ESCL_VERSION = "2.63"
-DEFAULT_CONTENT_TYPE = "TextAndPhoto"
 
 
 def build_scan_settings_xml(

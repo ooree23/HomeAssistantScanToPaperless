@@ -5,7 +5,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from homeassistant.components.sensor import SensorEntity, SensorEntityDescription, SensorStateClass, SensorDeviceClass
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorEntityDescription,
+    SensorStateClass,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -18,7 +23,7 @@ from .const import STEP_IDLE, STEP_SCANNING, STEP_UPLOADING
 class AirScanSensorDescription(SensorEntityDescription):
     """Describe an AirScan to Paperless-ngx sensor."""
 
-    value_fn: Callable[[ScanToPaperlessRuntime], str | int]
+    value_fn: Callable[[ScanToPaperlessRuntime], str | int | None]
 
 
 SENSOR_DESCRIPTIONS: tuple[AirScanSensorDescription, ...] = (
@@ -34,7 +39,7 @@ SENSOR_DESCRIPTIONS: tuple[AirScanSensorDescription, ...] = (
         icon="mdi:progress-clock",
         value_fn=lambda rt: rt.current_step,
         device_class=SensorDeviceClass.ENUM,
-        options=[STEP_IDLE, STEP_SCANNING, STEP_UPLOADING]
+        options=[STEP_IDLE, STEP_SCANNING, STEP_UPLOADING],
     ),
     AirScanSensorDescription(
         key="pending_count",
@@ -97,7 +102,7 @@ class AirScanSensor(SensorEntity):
         self._attr_device_info = runtime.get_device_info()
 
     @property
-    def native_value(self) -> str | int:
+    def native_value(self) -> str | int | None:
         """Return the current sensor value."""
         return self.entity_description.value_fn(self._runtime)
 

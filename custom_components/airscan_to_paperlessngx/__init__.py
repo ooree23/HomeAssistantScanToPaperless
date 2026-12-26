@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 import logging
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
 
 import aiohttp
@@ -16,6 +17,7 @@ from homeassistant.const import CONF_API_KEY, Platform
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
+import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -26,17 +28,18 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.storage import Store
 
 from .const import (
+    CONF_CONTENT_TYPE,
     CONF_PAPERLESS_HOST,
     CONF_PAPERLESS_PORT,
     CONF_PAPERLESS_SERVER_TRACKER,
     CONF_PAPERLESS_SSL,
     CONF_SCANNER_HOST,
     CONF_SCANNER_TRACKER,
-    CONF_SYNC_SCANNER_OCR,
+    CONTENT_TYPE_OPTIONS,
+    DEFAULT_CONTENT_TYPE,
     DEFAULT_NAME,
     DEFAULT_PAPERLESS_PORT,
     DEFAULT_PAPERLESS_SSL,
-    DEFAULT_SYNC_SCANNER_OCR,
     DOMAIN,
     PENDING_DIR_NAME,
     RETRY_INTERVAL,
@@ -55,8 +58,6 @@ from .services.escl_client import (
     EsclScannerClient,
 )
 from .services.paperless_client import PaperlessClient
-import homeassistant.helpers.config_validation as cv
-
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -94,9 +95,11 @@ def _clean_host(raw_host: str | None) -> str | None:
     return cleaned.split("/")[0].strip() or None
 
 
-def _content_type_for_ocr(sync_scanner_ocr: bool) -> str:
-    """Choose eSCL ContentType based on whether OCR/text sync is enabled."""
-    return "TextAndPhoto" if sync_scanner_ocr else "Photo"
+def _normalize_content_type(value: Any) -> str:
+    """Return a valid eSCL ContentType value."""
+    if isinstance(value, str) and value in CONTENT_TYPE_OPTIONS:
+        return value
+    return DEFAULT_CONTENT_TYPE
 
 
 def signal_state_updated(entry_id: str) -> str:
@@ -119,6 +122,7 @@ class ScanToPaperlessRuntime:
     store: Store[dict[str, int]]
     scanner_client: EsclScannerClient
     paperless_client: PaperlessClient
+    content_type: str = DEFAULT_CONTENT_TYPE
     scanner_name: str = "AirScanner (eSCL)"
     printer_mac: str | None = None
     paperless_server_mac: str | None = None
@@ -190,7 +194,7 @@ class ScanToPaperlessRuntime:
         state = self.hass.states.get(entity_id)
         if state is None or state.state in ("unavailable", "unknown"):
             return None
-        for attr in ("ip_address", "ip"):
+        for attr in ("ip_address", "ip", "host"):
             ip_val = state.attributes.get(attr)
             if isinstance(ip_val, str) and ip_val.strip():
                 return ip_val.strip()
@@ -288,9 +292,6 @@ class ScanToPaperlessRuntime:
             )
 
         await self.async_refresh_scanner_name()
-        content_type = _content_type_for_ocr(
-            bool(getattr(self.paperless_client, "sync_extracted_content", DEFAULT_SYNC_SCANNER_OCR))
-        )
 
         self._set_step(STEP_SCANNING)
         try:
@@ -299,7 +300,7 @@ class ScanToPaperlessRuntime:
                 max_pages=pages,
                 inter_page_delay_s=delay_seconds,
                 version=self.escl_version,
-                content_type=content_type,
+                content_type=self.content_type,
             )
         except Exception:
             self._set_step(STEP_IDLE)
@@ -385,14 +386,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
     scanner_host = entry.data.get(CONF_SCANNER_HOST)
     paperless_tracker = entry.data.get(CONF_PAPERLESS_SERVER_TRACKER)
     paperless_host = entry.data.get(CONF_PAPERLESS_HOST)
-    sync_scanner_ocr = bool(
-        entry.data.get(CONF_SYNC_SCANNER_OCR, DEFAULT_SYNC_SCANNER_OCR)
+    content_type = _normalize_content_type(
+        entry.data.get(CONF_CONTENT_TYPE, DEFAULT_CONTENT_TYPE)
     )
 
     scanner_client = EsclScannerClient(
         session,
         version=DEFAULT_ESCL_VERSION,
-        content_type=_content_type_for_ocr(sync_scanner_ocr),
+        content_type=content_type,
     )
     paperless_client = PaperlessClient(
         session=session,
@@ -401,7 +402,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
         ssl=entry.data.get(CONF_PAPERLESS_SSL, DEFAULT_PAPERLESS_SSL),
         api_key=entry.data[CONF_API_KEY],
         pending_dir=pending_dir,
-        sync_extracted_content=sync_scanner_ocr,
     )
 
     runtime = ScanToPaperlessRuntime(
@@ -416,6 +416,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
         store=store,
         scanner_client=scanner_client,
         paperless_client=paperless_client,
+        content_type=content_type,
         total_scanned=int(saved_data.get("total_scanned", 0)),
         total_sent=int(saved_data.get("total_sent", 0)),
     )

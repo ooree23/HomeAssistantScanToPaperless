@@ -1,4 +1,4 @@
-![ha_badge](https://img.shields.io/badge/AirScan/eSCL-Scanners_Compatible-orange)  
+![ha_badge](https://img.shields.io/badge/Compatibles_Scanners-AirScan_(eSCL)-orange)  
 ![ha_badge](https://img.shields.io/badge/Paperless_ngx-v3.6.3+_Compatible-gree)  
 ![ha_badge](https://img.shields.io/badge/Home_Assistant-2026.11.3+_Compatible-blue)  
 

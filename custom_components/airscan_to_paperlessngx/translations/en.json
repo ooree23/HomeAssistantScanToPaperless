@@ -11,12 +11,12 @@
             "data": {
               "scanner_tracker": "Scanner tracker",
               "scanner_host": "Scanner IP or domain",
-              "sync_scanner_ocr": "Optimize scanner OCR"
+              "content_type": "Content type"
             },
             "data_description": {
               "scanner_tracker": "Optional if an IP or domain is provided.",
               "scanner_host": "Example: 192.168.1.50 or scanner.local",
-              "sync_scanner_ocr": "Asks the scanner to better emphasize text for OCR."
+              "content_type": "eSCL ContentType sent in scan settings (Text, Photo, or TextAndPhoto)."
             }
           },
           "paperless": {

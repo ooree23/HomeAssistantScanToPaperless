@@ -11,11 +11,13 @@ CONF_PAPERLESS_SERVER_TRACKER = "paperless_server_tracker"
 CONF_PAPERLESS_HOST = "paperless_host"
 CONF_PAPERLESS_PORT = "paperless_port"
 CONF_PAPERLESS_SSL = "paperless_ssl"
-CONF_SYNC_SCANNER_OCR = "sync_scanner_ocr"
+CONF_CONTENT_TYPE = "content_type"
+
+CONTENT_TYPE_OPTIONS: list[str] = ["Text", "Photo", "TextAndPhoto"]
+DEFAULT_CONTENT_TYPE = "TextAndPhoto"
 
 DEFAULT_PAPERLESS_PORT = 8000
 DEFAULT_PAPERLESS_SSL = False
-DEFAULT_SYNC_SCANNER_OCR = True
 
 PENDING_DIR_NAME = "pending_scans"
 
