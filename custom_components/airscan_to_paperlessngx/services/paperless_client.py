@@ -196,7 +196,7 @@ class PaperlessClient:
         if not base_url:
             return False
 
-        extracted_text = await asyncio.to_thread(self.extract_pdf_text(pdf_bytes))
+        extracted_text = await asyncio.to_thread(self.extract_pdf_text, pdf_bytes)
         has_ocr = len(re.sub(r"\s+", "", extracted_text)) >= self.min_ocr_chars
         _LOGGER.debug(
             "PDF prêt pour envoi : OCR existant détecté = %s (%d caractères), sync_extracted_content = %s",
