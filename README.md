@@ -54,7 +54,7 @@ or simply click on this button :
    > [!TIP]
    > If you want to use voice/text Assist, there are two options:
    > - Let the integration auto install/update/remove the sentences (by turning ON the option)
-   > - Or manually install the sentences from `custom_components/airscan_to_paperlessngx/custom_sentences/<lang>/airscan_to_paperlessngx.yaml` to `/config/custom_components/airscan_to_paperlessngx/sentences/<lang>/airscan_to_paperlessngx.yaml`
+   > - Or manually install the sentences from `/config/custom_components/airscan_to_paperlessngx/custom_sentences/<lang>/airscan_to_paperlessngx.yaml` to `/config/custom_sentences/airscan_to_paperlessngx/sentences/<lang>/airscan_to_paperlessngx.yaml`
 3. You're done, you can start a scan (with buttons, or voice intent) ! It will create (pages merged) PDFs, and try to send this new PDF to Paperless.
 
 > If Paperless-ngx is down or rejets the document, the PDF is stored in `config\airscan_to_paperlessngx\pending_scans` for later retries.
