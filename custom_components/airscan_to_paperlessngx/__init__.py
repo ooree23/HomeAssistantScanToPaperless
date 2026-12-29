@@ -389,7 +389,7 @@ class ScanToPaperlessRuntime:
         info = self.get_device_info()
         dev_reg.async_get_or_create(
             config_entry_id=self.entry_id,
-            **info,
+            **info.as_dict(),
         )
 
 
@@ -400,6 +400,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Set up component-level resources such as custom Assist sentences."""
     domain_data = hass.data.setdefault(DOMAIN, {}).setdefault("global", {})
     needs_restart = await hass.async_add_executor_job(install_sentences, hass)
+    await async_setup_intents(hass)
     domain_data["needs_restart"] = needs_restart
     return True
 
@@ -494,8 +495,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
         _handle_retry_pending,
         schema=vol.Schema({}),
     )
-
-    async_setup_intents(hass)
 
     @callback
     def _schedule_retry_pending(_now: datetime) -> None:
