@@ -13,7 +13,7 @@ import aiohttp
 
 from homeassistant.exceptions import HomeAssistantError
 
-from ..const import DEFAULT_CONTENT_TYPE
+from ..const import DEFAULT_CONTENT_TYPE, STEP_SCANNING, STEP_WAITING_FOR_NEW_PAGE
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -123,7 +123,7 @@ class EsclScannerClient:
                             escl_version = val
                         elif elem.tag.endswith("IconURI") and icon_uri is None:
                             icon_uri = val
-                            _LOGGER.debug(f"Found scanner uri in XML : {val}")
+                            _LOGGER.debug("Found scanner uri in XML : %s", val)
                     if escl_version:
                         self.detected_version = escl_version
                     if icon_uri:
@@ -403,6 +403,7 @@ class EsclScannerClient:
             scan_xml: str | None = None,
             version: str | None = None,
             content_type: str | None = None,
+            on_step_change: Callable[[str], None] | None = None,
     ) -> list[bytes]:
         """Scan 1 or more pages using separate jobs with a pause between scans."""
         pages: list[bytes] = []
@@ -415,7 +416,13 @@ class EsclScannerClient:
                     page_index,
                     max_pages,
                 )
-                await asyncio.sleep(inter_page_delay_s)
+                if on_step_change:
+                    on_step_change(STEP_WAITING_FOR_NEW_PAGE)
+                try:
+                    await asyncio.sleep(inter_page_delay_s)
+                finally:
+                    if on_step_change:
+                        on_step_change(STEP_SCANNING)
 
             page_bytes = await self._async_scan_single_page(
                 printer_ip,
@@ -436,6 +443,7 @@ class EsclScannerClient:
             scan_xml: str | None = None,
             version: str | None = None,
             content_type: str | None = None,
+            on_step_change: Callable[[str], None] | None = None,
     ) -> tuple[bytes, int]:
         """Scan 1 or more pages and return (merged_pdf_bytes, pages_count)."""
         pages = await self.async_scan_pages(
@@ -445,6 +453,7 @@ class EsclScannerClient:
             scan_xml=scan_xml,
             version=version,
             content_type=content_type,
+            on_step_change=on_step_change,
         )
         merged_pdf = await self.async_merge_pdf_pages(pages)
         return merged_pdf, len(pages)

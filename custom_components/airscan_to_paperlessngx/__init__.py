@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 import logging
 from pathlib import Path
@@ -26,7 +26,6 @@ from homeassistant.helpers.event import (
     async_track_time_interval,
 )
 from homeassistant.helpers.storage import Store
-from dataclasses import dataclass, field
 
 from .const import (
     CONF_CONTENT_TYPE,
@@ -320,6 +319,7 @@ class ScanToPaperlessRuntime:
                 inter_page_delay_s=delay_seconds,
                 version=self.escl_version,
                 content_type=self.content_type,
+                on_step_change=self._set_step,
             )
         except Exception:
             self._set_step(STEP_IDLE)
@@ -331,7 +331,7 @@ class ScanToPaperlessRuntime:
 
         server_host = self._sync_paperless_ip()
         if not server_host:
-            self.paperless_client.save_pending_pdf(
+            await self.paperless_client.async_save_pending_pdf(
                 merged_pdf, reason="paperless_ip_unavailable"
             )
             self._set_step(STEP_IDLE)
@@ -350,7 +350,7 @@ class ScanToPaperlessRuntime:
             self.paperless_version = self.paperless_client.last_version
 
         if not sent:
-            self.paperless_client.save_pending_pdf(
+            await self.paperless_client.async_save_pending_pdf(
                 merged_pdf, reason="paperless_upload_failed"
             )
             self._notify_state_changed()
@@ -366,6 +366,8 @@ class ScanToPaperlessRuntime:
         """Retry sending any locally queued PDFs to Paperless-ngx."""
         server_host = self._sync_paperless_ip()
         if not server_host:
+            await self.paperless_client.async_refresh_pending_count()
+            self._notify_state_changed()
             return
 
         self._set_step(STEP_UPLOADING)
@@ -380,7 +382,7 @@ class ScanToPaperlessRuntime:
         if sent_count > 0:
             self.total_sent += sent_count
             await self._save_counters()
-            self._notify_state_changed()
+        self._notify_state_changed()
 
     def _sync_device_registry(self) -> None:
         """Push updated DeviceInfo attributes to Home Assistant's device registry."""
@@ -388,7 +390,7 @@ class ScanToPaperlessRuntime:
         info = self.get_device_info()
         dev_reg.async_get_or_create(
             config_entry_id=self.entry_id,
-            **info,
+            **info.as_dict(),
         )
 
 
@@ -399,6 +401,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Set up component-level resources such as custom Assist sentences."""
     domain_data = hass.data.setdefault(DOMAIN, {}).setdefault("global", {})
     needs_restart = await hass.async_add_executor_job(install_sentences, hass)
+    await async_setup_intents(hass)
     domain_data["needs_restart"] = needs_restart
     return True
 
@@ -449,6 +452,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
         total_sent=int(saved_data.get("total_sent", 0)),
     )
     entry.runtime_data = runtime
+    await paperless_client.async_refresh_pending_count()
 
     await runtime.async_refresh_tracker_info()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -492,8 +496,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
         _handle_retry_pending,
         schema=vol.Schema({}),
     )
-
-    async_setup_intents(hass)
 
     @callback
     def _schedule_retry_pending(_now: datetime) -> None:
