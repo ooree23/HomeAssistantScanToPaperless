@@ -44,6 +44,7 @@ class PaperlessClient:
         self.sync_extracted_content = sync_extracted_content
         self.min_ocr_chars = min_ocr_chars
         self.last_version: str | None = None
+        self.pending_count: int = 0
 
     def set_server_ip(self, server_ip: str | None) -> None:
         """Update current Paperless server IP."""
@@ -247,8 +248,23 @@ class PaperlessClient:
             _LOGGER.error("Erreur de connexion à Paperless-ngx (%s) : %s", url, err)
             return False
 
-    def save_pending_pdf(self, pdf_bytes: bytes, reason: str) -> Path:
-        """Save PDF locally for later retry."""
+    def _count_pending_files_sync(self) -> int:
+        """Synchronously count queued PDF files."""
+        if not self.pending_dir.exists():
+            return 0
+        return sum(1 for _ in self.pending_dir.glob("*.pdf"))
+
+    async def async_refresh_pending_count(self) -> int:
+        """Refresh cached pending PDF count off the event loop."""
+        self.pending_count = await asyncio.to_thread(self._count_pending_files_sync)
+        return self.pending_count
+
+    def get_pending_count(self) -> int:
+        """Return cached count of queued PDF files."""
+        return self.pending_count
+
+    def _save_pending_pdf_sync(self, pdf_bytes: bytes, reason: str) -> Path:
+        """Synchronously save PDF locally for later retry."""
         self.pending_dir.mkdir(parents=True, exist_ok=True)
         safe_reason = re.sub(r"[^a-zA-Z0-9_-]", "_", reason)
         file_path = self.pending_dir / f"scan_{uuid.uuid4().hex}_{safe_reason}.pdf"
@@ -256,25 +272,39 @@ class PaperlessClient:
         _LOGGER.warning("PDF enregistré en file d'attente locale : %s", file_path)
         return file_path
 
-    def get_pending_count(self) -> int:
-        """Count queued PDF files."""
+    async def async_save_pending_pdf(self, pdf_bytes: bytes, reason: str) -> Path:
+        """Save PDF locally for later retry off the event loop."""
+        file_path = await asyncio.to_thread(self._save_pending_pdf_sync, pdf_bytes, reason)
+        await self.async_refresh_pending_count()
+        return file_path
+
+    def _list_pending_files_sync(self) -> list[Path]:
+        """Synchronously list queued PDF files."""
         if not self.pending_dir.exists():
-            return 0
-        return sum(1 for _ in self.pending_dir.glob("*.pdf"))
+            return []
+        return sorted(self.pending_dir.glob("*.pdf"))
 
     async def async_retry_pending(self) -> int:
         """Retry queued PDFs and return how many were successfully uploaded."""
-        if not self.pending_dir.exists() or not self._base_url():
+        if not self._base_url():
+            await self.async_refresh_pending_count()
+            return 0
+
+        pending_files = await asyncio.to_thread(self._list_pending_files_sync)
+        if not pending_files:
+            self.pending_count = 0
             return 0
 
         sent_count = 0
-        for file_path in sorted(self.pending_dir.glob("*.pdf")):
+        for file_path in pending_files:
             try:
-                pdf_bytes = file_path.read_bytes()
+                pdf_bytes = await asyncio.to_thread(file_path.read_bytes)
                 if await self.async_upload_pdf(pdf_bytes):
-                    file_path.unlink(missing_ok=True)
+                    await asyncio.to_thread(file_path.unlink, missing_ok=True)
                     sent_count += 1
                     _LOGGER.info("PDF en attente envoyé et supprimé : %s", file_path.name)
             except Exception as err:  # noqa: BLE001
                 _LOGGER.debug("Nouvel échec d'envoi pour %s : %s", file_path.name, err)
+
+        await self.async_refresh_pending_count()
         return sent_count
