@@ -14,10 +14,15 @@ import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_API_KEY, Platform
-from homeassistant.core import Event, EventStateChangedData, HomeAssistant, ServiceCall, callback
-from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr
-import homeassistant.helpers.config_validation as cv
+from homeassistant.core import (
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    ServiceCall,
+    callback,
+)
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import config_validation as cv, device_registry as dr, selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -28,6 +33,8 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.storage import Store
 
 from .const import (
+    CONF_AUTO_INSTALL_SENTENCES,
+    CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE,
     CONF_CONTENT_TYPE,
     CONF_PAPERLESS_HOST,
     CONF_PAPERLESS_PORT,
@@ -35,8 +42,6 @@ from .const import (
     CONF_PAPERLESS_SSL,
     CONF_SCANNER_HOST,
     CONF_SCANNER_TRACKER,
-    CONF_AUTO_INSTALL_SENTENCES,
-    CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE,
     CONTENT_TYPE_OPTIONS,
     DEFAULT_CONTENT_TYPE,
     DEFAULT_NAME,
@@ -65,6 +70,7 @@ _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[Platform] = [Platform.BUTTON, Platform.SENSOR, Platform.IMAGE, Platform.SELECT]
 
+ATTR_CONFIG_ENTRY_ID = "config_entry_id"
 ATTR_DELAY_SECONDS = "delay_seconds"
 
 DEFAULT_PAGES = 1
@@ -73,11 +79,21 @@ DEFAULT_DELAY_SECONDS = 15
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 SCAN_SERVICE_SCHEMA = vol.Schema(
     {
+        vol.Optional(ATTR_CONFIG_ENTRY_ID): selector.ConfigEntrySelector(
+            selector.ConfigEntrySelectorConfig(integration=DOMAIN)
+        ),
         vol.Optional(SERVICE_PARAM_PAGES, default=DEFAULT_PAGES): vol.All(
             vol.Coerce(int), vol.Range(min=1, max=50)
         ),
         vol.Optional(ATTR_DELAY_SECONDS, default=DEFAULT_DELAY_SECONDS): vol.All(
             vol.Coerce(float), vol.Range(min=0, max=300)
+        ),
+    }
+)
+RETRY_PENDING_SERVICE_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_CONFIG_ENTRY_ID): selector.ConfigEntrySelector(
+            selector.ConfigEntrySelectorConfig(integration=DOMAIN)
         ),
     }
 )
@@ -399,10 +415,66 @@ class ScanToPaperlessRuntime:
 type AirScanConfigEntry = ConfigEntry[ScanToPaperlessRuntime]
 
 
+def _resolve_target_runtimes(
+        hass: HomeAssistant, entry_id: str | None
+) -> list[ScanToPaperlessRuntime]:
+    """Resolve target runtime(s) for a service call."""
+    loaded_entries: list[AirScanConfigEntry] = [
+        e
+        for e in hass.config_entries.async_loaded_entries(DOMAIN)
+        if getattr(e, "runtime_data", None) is not None
+    ]
+    if not loaded_entries:
+        raise ServiceValidationError(
+            f"Aucune instance active de {DEFAULT_NAME} n'est configurée."
+        )
+
+    if entry_id:
+        for entry in loaded_entries:
+            if entry.entry_id == entry_id:
+                return [entry.runtime_data]
+        raise ServiceValidationError(
+            f"Entrée de configuration introuvable ou inactive : {entry_id}"
+        )
+
+    if len(loaded_entries) == 1:
+        return [loaded_entries[0].runtime_data]
+
+    raise ServiceValidationError(
+        "Plusieurs instances sont configurées : précisez 'config_entry_id' lors de l'appel du service."
+    )
+
+
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
-    """Set up component-level resources such as custom Assist sentences."""
-    domain_data = hass.data.setdefault(DOMAIN, {}).setdefault("global", {})
+    """Set up component-level resources such as custom Assist sentences and services."""
+    hass.data.setdefault(DOMAIN, {}).setdefault("global", {})
     await async_setup_intents(hass)
+
+    async def _handle_scan(call: ServiceCall) -> None:
+        entry_id = call.data.get(ATTR_CONFIG_ENTRY_ID)
+        pages = int(call.data.get(SERVICE_PARAM_PAGES, DEFAULT_PAGES))
+        delay_seconds = float(call.data.get(ATTR_DELAY_SECONDS, DEFAULT_DELAY_SECONDS))
+        for runtime in _resolve_target_runtimes(hass, entry_id):
+            await runtime.async_scan_and_send(pages=pages, delay_seconds=delay_seconds)
+
+    async def _handle_retry_pending(call: ServiceCall) -> None:
+        entry_id = call.data.get(ATTR_CONFIG_ENTRY_ID)
+        for runtime in _resolve_target_runtimes(hass, entry_id):
+            await runtime.async_retry_pending()
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SCAN,
+        _handle_scan,
+        schema=SCAN_SERVICE_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_RETRY_PENDING,
+        _handle_retry_pending,
+        schema=RETRY_PENDING_SERVICE_SCHEMA,
+    )
+
     return True
 
 
@@ -476,27 +548,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
             )
         )
 
-    async def _handle_scan(call: ServiceCall) -> None:
-        pages = int(call.data.get(SERVICE_PARAM_PAGES, DEFAULT_PAGES))
-        delay_seconds = float(call.data.get(ATTR_DELAY_SECONDS, DEFAULT_DELAY_SECONDS))
-        await runtime.async_scan_and_send(pages=pages, delay_seconds=delay_seconds)
-
-    async def _handle_retry_pending(call: ServiceCall) -> None:
-        await runtime.async_retry_pending()
-
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_SCAN,
-        _handle_scan,
-        schema=SCAN_SERVICE_SCHEMA,
-    )
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_RETRY_PENDING,
-        _handle_retry_pending,
-        schema=vol.Schema({}),
-    )
-
     @callback
     def _schedule_retry_pending(_now: datetime) -> None:
         """Schedule retry of pending scans safely on the event loop."""
@@ -526,11 +577,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
 
 async def async_unload_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> bool:
     """Unload a config entry."""
-    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-    if unload_ok:
-        hass.services.async_remove(DOMAIN, SERVICE_SCAN)
-        hass.services.async_remove(DOMAIN, SERVICE_RETRY_PENDING)
-    return unload_ok
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> None:
