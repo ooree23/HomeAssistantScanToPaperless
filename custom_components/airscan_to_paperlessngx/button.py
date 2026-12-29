@@ -7,7 +7,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import AirScanConfigEntry
-from .const import DOMAIN, SERVICE_PARAM_PAGES, SERVICE_SCAN
 
 SCAN_PAGE_COUNTS: tuple[int, ...] = (1, 2, 3, 4, 5)
 
@@ -32,6 +31,7 @@ class AirScanTriggerButton(ButtonEntity):
 
     def __init__(self, entry: AirScanConfigEntry, pages: int) -> None:
         """Initialize the button."""
+        self._entry = entry
         self._pages = pages
         self._attr_translation_placeholders = {"pages": str(pages)}
         self._attr_unique_id = (
@@ -42,10 +42,5 @@ class AirScanTriggerButton(ButtonEntity):
         self._attr_device_info = entry.runtime_data.get_device_info()
 
     async def async_press(self) -> None:
-        """Call the scan service when pressed."""
-        await self.hass.services.async_call(
-            DOMAIN,
-            SERVICE_SCAN,
-            {SERVICE_PARAM_PAGES: self._pages},
-            blocking=True,
-        )
+        """Trigger the scan directly on this entry's runtime."""
+        await self._entry.runtime_data.async_scan_and_send(pages=self._pages)

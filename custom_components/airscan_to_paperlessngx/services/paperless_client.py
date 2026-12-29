@@ -182,9 +182,9 @@ class PaperlessClient:
                     text[:300],
                 )
                 return False
-        except aiohttp.ClientError as err:
+        except (aiohttp.ClientError, TimeoutError) as err:
             _LOGGER.error(
-                "Erreur réseau lors de la mise à jour du document #%s : %s",
+                "Erreur réseau ou timeout lors de la mise à jour du document #%s : %s",
                 document_id,
                 err,
             )
@@ -196,7 +196,7 @@ class PaperlessClient:
         if not base_url:
             return False
 
-        extracted_text = self.extract_pdf_text(pdf_bytes)
+        extracted_text = await asyncio.to_thread(self.extract_pdf_text, pdf_bytes)
         has_ocr = len(re.sub(r"\s+", "", extracted_text)) >= self.min_ocr_chars
         _LOGGER.debug(
             "PDF prêt pour envoi : OCR existant détecté = %s (%d caractères), sync_extracted_content = %s",
@@ -244,8 +244,8 @@ class PaperlessClient:
                             )
 
                 return True
-        except aiohttp.ClientError as err:
-            _LOGGER.error("Erreur de connexion à Paperless-ngx (%s) : %s", url, err)
+        except (aiohttp.ClientError, TimeoutError) as err:
+            _LOGGER.error("Erreur de connexion ou Timeout de Paperless-ngx (%s) : %s", url, err)
             return False
 
     def _count_pending_files_sync(self) -> int:

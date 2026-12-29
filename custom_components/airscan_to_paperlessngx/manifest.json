@@ -6,9 +6,11 @@
   "config_flow": true,
   "connectivity": ["network"],
   "documentation": "https://github.com/ooree23/HomeAssistantScanToPaperless",
+  "homeassistant": "2026.11.0",
   "integration_type": "hub",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/ooree23/HomeAssistantScanToPaperless/issues",
   "requirements": ["pypdf>=4.0.0"],
-  "version": "1.1.1"
+  "single_config_entry": true,
+  "version": "1.1.2"
 }
