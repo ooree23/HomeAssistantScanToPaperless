@@ -319,6 +319,7 @@ class ScanToPaperlessRuntime:
                 inter_page_delay_s=delay_seconds,
                 version=self.escl_version,
                 content_type=self.content_type,
+                on_step_change=self._set_step,
             )
         except Exception:
             self._set_step(STEP_IDLE)

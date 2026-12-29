@@ -30,4 +30,5 @@ STORAGE_VERSION = 1
 
 STEP_IDLE = "idle"
 STEP_SCANNING = "scanning"
+STEP_WAITING_FOR_NEW_PAGE = "waiting_for_new_page"
 STEP_UPLOADING = "uploading"

@@ -58,6 +58,7 @@
         "state": {
           "idle": "En attente",
           "scanning": "Scan en cours",
+          "waiting_for_new_page": "Placez la nouvelle page",
           "uploading": "Envoi vers Paperless en cours"
         }
       },

@@ -17,7 +17,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.const import EntityCategory
 
 from . import AirScanConfigEntry, ScanToPaperlessRuntime, signal_state_updated
-from .const import STEP_IDLE, STEP_SCANNING, STEP_UPLOADING
+from .const import STEP_IDLE, STEP_SCANNING, STEP_WAITING_FOR_NEW_PAGE, STEP_UPLOADING
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -41,7 +41,7 @@ SENSOR_DESCRIPTIONS: tuple[AirScanSensorDescription, ...] = (
         icon="mdi:progress-clock",
         value_fn=lambda rt: rt.current_step,
         device_class=SensorDeviceClass.ENUM,
-        options=[STEP_IDLE, STEP_SCANNING, STEP_UPLOADING],
+        options=[STEP_IDLE, STEP_SCANNING, STEP_WAITING_FOR_NEW_PAGE, STEP_UPLOADING],
     ),
     AirScanSensorDescription(
         key="pending_count",
