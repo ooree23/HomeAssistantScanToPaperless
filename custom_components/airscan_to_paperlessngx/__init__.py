@@ -54,7 +54,7 @@ from .const import (
     STORAGE_VERSION,
 )
 from .intent import async_setup_intents
-from .services.custom_sentences_installer import install_sentences
+from .services.custom_sentences_installer import install_sentences, uninstall_sentences
 from .services.escl_client import (
     DEFAULT_ESCL_VERSION,
     EsclScannerClient,
@@ -531,3 +531,18 @@ async def async_unload_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> 
         hass.services.async_remove(DOMAIN, SERVICE_SCAN)
         hass.services.async_remove(DOMAIN, SERVICE_RETRY_PENDING)
     return unload_ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> None:
+    """Handle removal of a config entry."""
+    auto_install_sentences = bool(
+        entry.data.get(
+            CONF_AUTO_INSTALL_SENTENCES,
+            CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE,
+        )
+    )
+    if auto_install_sentences:
+        _LOGGER.debug("User allowed auto managing sentences : removing installed custom_sentences.")
+        await hass.async_add_executor_job(uninstall_sentences, hass)
+    else:
+        _LOGGER.debug("Auto management of sentences disabled : keeping custom_sentences files.")

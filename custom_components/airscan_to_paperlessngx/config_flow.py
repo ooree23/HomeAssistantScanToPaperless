@@ -177,7 +177,7 @@ def _parse_and_validate_input(
     paperless_host = _normalize_optional_str(paperless_data.get(CONF_PAPERLESS_HOST))
     api_key = str(paperless_data.get(CONF_API_KEY, "")).strip()
     content_type = _normalize_content_type(scanner_data.get(CONF_CONTENT_TYPE))
-    auto_install_sentences = bool(assist_data.get(CONF_AUTO_INSTALL_SENTENCES, DEFAULT_AUTO_INSTALL_SENTENCES))
+    auto_install_sentences = bool(assist_data.get(CONF_AUTO_INSTALL_SENTENCES, CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE))
 
     try:
         port = int(paperless_data.get(CONF_PAPERLESS_PORT, DEFAULT_PAPERLESS_PORT))

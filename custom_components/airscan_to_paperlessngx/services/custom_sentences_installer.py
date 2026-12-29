@@ -93,3 +93,56 @@ def install_sentences(hass: HomeAssistant) -> bool :
         _LOGGER.error("Erreur lors de l'installation des phrases Assist : %s", e)
         return False
 
+
+# Désisntallation des phrases en cas de suppression de l'intégration
+# si l'utilisateur est en mode gestion auto.
+def uninstall_sentences(hass: HomeAssistant) -> bool:
+    """Supprime uniquement les fichiers de sentences installés par l'intégration."""
+    _LOGGER.debug("Removing custom_sentences installed by integration...")
+    source_root = hass.config.path("custom_components", DOMAIN, "custom_sentences")
+    dest_root = hass.config.path("custom_sentences")
+    removed_any_file = False
+
+    if not os.path.exists(source_root):
+        _LOGGER.debug("Source sentences folder not found: %s", source_root)
+        return False
+
+    if not os.path.exists(dest_root):
+        _LOGGER.debug("Destination custom_sentences folder does not exist: %s", dest_root)
+        return False
+
+    try:
+        for lang_dir in os.listdir(source_root):
+            source_lang_path = os.path.join(source_root, lang_dir)
+            if not os.path.isdir(source_lang_path):
+                continue
+
+            dest_lang_path = os.path.join(dest_root, lang_dir)
+            if not os.path.isdir(dest_lang_path):
+                continue
+
+            for file_name in os.listdir(source_lang_path):
+                if not file_name.endswith(".yaml"):
+                    continue
+
+                dest_file = os.path.join(dest_lang_path, file_name)
+                if os.path.isfile(dest_file):
+                    try:
+                        os.remove(dest_file)
+                        _LOGGER.info("Removed Assist sentence file: %s", dest_file)
+                        removed_any_file = True
+                    except Exception as e:
+                        _LOGGER.error("Failed to remove sentence file %s: %s", dest_file, e)
+
+
+        if removed_any_file:
+            try:
+                hass.services.call("conversation", "reload", blocking=True)
+                _LOGGER.info("Assist sentences reloaded after removal.")
+            except Exception as e:
+                _LOGGER.warning("Could not reload Assist sentences automatically: %s", e)
+
+        return removed_any_file
+    except Exception as e:
+        _LOGGER.error("Error while removing Assist sentences: %s", e)
+        return False
