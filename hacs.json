@@ -1,4 +1,5 @@
 {
   "name": "AirScan to Paperless-ngx",
+  "homeassistant": "2026.11.0",
   "render_readme": true
 }
