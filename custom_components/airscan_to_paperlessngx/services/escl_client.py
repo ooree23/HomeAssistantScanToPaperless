@@ -123,7 +123,7 @@ class EsclScannerClient:
                             escl_version = val
                         elif elem.tag.endswith("IconURI") and icon_uri is None:
                             icon_uri = val
-                            _LOGGER.debug(f"Found scanner uri in XML : {val}")
+                            _LOGGER.debug("Found scanner uri in XML : %s", val)
                     if escl_version:
                         self.detected_version = escl_version
                     if icon_uri:
