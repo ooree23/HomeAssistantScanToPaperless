@@ -35,6 +35,16 @@
               "api_key": "Authentication token generated in Paperless-ngx.",
               "paperless_port": "Server listening port (8000 by default)."
             }
+          },
+          "assist": {
+            "name": "Assist",
+            "description": "This integration supports Assist to request a scan to Paperless by voice or text. You can choose whether to automatically install Assist recognition sentences. If you accept, sentences will be installed and updated automatically (overwriting the previous version), and automatically removed when uninstalling this integration.",
+            "data": {
+              "auto_install_sentences": "Automatically install and manage sentences"
+            },
+            "data_description": {
+              "auto_install_sentences": "You can change this choice later"
+            }
           }
         }
       }
@@ -83,6 +93,16 @@
               "paperless_host": "Example: 192.168.1.100 or paperless.yourdomain.com",
               "api_key": "Authentication token generated in Paperless-ngx.",
               "paperless_port": "Server listening port (8000 by default)."
+            }
+          },
+          "assist": {
+            "name": "Assist",
+            "description": "This integration supports Assist to request a scan to Paperless by voice or text. You can choose whether to automatically install Assist recognition sentences. If you accept, sentences will be installed and updated automatically (overwriting the previous version), and automatically removed when uninstalling this integration.",
+            "data": {
+              "auto_install_sentences": "Automatically install and manage sentences"
+            },
+            "data_description": {
+              "auto_install_sentences": "You can change this choice later"
             }
           }
         }

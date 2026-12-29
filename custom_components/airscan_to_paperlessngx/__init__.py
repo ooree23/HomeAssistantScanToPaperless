@@ -35,6 +35,8 @@ from .const import (
     CONF_PAPERLESS_SSL,
     CONF_SCANNER_HOST,
     CONF_SCANNER_TRACKER,
+    CONF_AUTO_INSTALL_SENTENCES,
+    CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE,
     CONTENT_TYPE_OPTIONS,
     DEFAULT_CONTENT_TYPE,
     DEFAULT_NAME,
@@ -400,9 +402,7 @@ type AirScanConfigEntry = ConfigEntry[ScanToPaperlessRuntime]
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Set up component-level resources such as custom Assist sentences."""
     domain_data = hass.data.setdefault(DOMAIN, {}).setdefault("global", {})
-    needs_restart = await hass.async_add_executor_job(install_sentences, hass)
     await async_setup_intents(hass)
-    domain_data["needs_restart"] = needs_restart
     return True
 
 
@@ -509,6 +509,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
             RETRY_INTERVAL,
         )
     )
+
+    """Install sentences only if user required it"""
+    auto_install_sentences = bool(entry.data.get(CONF_AUTO_INSTALL_SENTENCES, CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE))
+    if auto_install_sentences:
+        _LOGGER.debug("User allowed auto installing sentences")
+        needs_restart = await hass.async_add_executor_job(install_sentences, hass)
+        hass.data.setdefault(DOMAIN, {}).setdefault("global", {})[
+            "needs_restart"
+        ] = needs_restart
+    else:
+        _LOGGER.debug("User didn't allow auto installing sentences")
 
     return True
 
