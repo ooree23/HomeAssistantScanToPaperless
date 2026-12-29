@@ -51,6 +51,10 @@ or simply click on this button :
   or simply use the below button :<br><br>
   [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=airscan_to_paperlessngx)<br><br>
 2. Fill out the form, with the two trackers (or IP or domain), the API key for Paperless-ngx, and its port.
+   > [!TIP]
+   > If you want to use voice/text Assist, there are two options:
+   > - Let the integration auto install/update/remove the sentences (by turning ON the option)
+   > - Or manually install the sentences from `custom_components/airscan_to_paperlessngx/custom_sentences/<lang>/airscan_to_paperlessngx.yaml` to `/config/custom_components/airscan_to_paperlessngx/sentences/<lang>/airscan_to_paperlessngx.yaml`
 3. You're done, you can start a scan (with buttons, or voice intent) ! It will create (pages merged) PDFs, and try to send this new PDF to Paperless.
 
 > If Paperless-ngx is down or rejets the document, the PDF is stored in `config\airscan_to_paperlessngx\pending_scans` for later retries.
