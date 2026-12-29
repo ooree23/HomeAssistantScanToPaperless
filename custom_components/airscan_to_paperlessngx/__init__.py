@@ -35,6 +35,8 @@ from .const import (
     CONF_PAPERLESS_SSL,
     CONF_SCANNER_HOST,
     CONF_SCANNER_TRACKER,
+    CONF_AUTO_INSTALL_SENTENCES,
+    CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE,
     CONTENT_TYPE_OPTIONS,
     DEFAULT_CONTENT_TYPE,
     DEFAULT_NAME,
@@ -52,7 +54,7 @@ from .const import (
     STORAGE_VERSION,
 )
 from .intent import async_setup_intents
-from .services.custom_sentences_installer import install_sentences
+from .services.custom_sentences_installer import install_sentences, uninstall_sentences
 from .services.escl_client import (
     DEFAULT_ESCL_VERSION,
     EsclScannerClient,
@@ -400,9 +402,7 @@ type AirScanConfigEntry = ConfigEntry[ScanToPaperlessRuntime]
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Set up component-level resources such as custom Assist sentences."""
     domain_data = hass.data.setdefault(DOMAIN, {}).setdefault("global", {})
-    needs_restart = await hass.async_add_executor_job(install_sentences, hass)
     await async_setup_intents(hass)
-    domain_data["needs_restart"] = needs_restart
     return True
 
 
@@ -510,6 +510,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
         )
     )
 
+    """Install sentences only if user required it"""
+    auto_install_sentences = bool(entry.data.get(CONF_AUTO_INSTALL_SENTENCES, CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE))
+    if auto_install_sentences:
+        _LOGGER.debug("User allowed auto installing sentences")
+        needs_restart = await hass.async_add_executor_job(install_sentences, hass)
+        hass.data.setdefault(DOMAIN, {}).setdefault("global", {})[
+            "needs_restart"
+        ] = needs_restart
+    else:
+        _LOGGER.debug("User didn't allow auto installing sentences")
+
     return True
 
 
@@ -520,3 +531,18 @@ async def async_unload_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> 
         hass.services.async_remove(DOMAIN, SERVICE_SCAN)
         hass.services.async_remove(DOMAIN, SERVICE_RETRY_PENDING)
     return unload_ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> None:
+    """Handle removal of a config entry."""
+    auto_install_sentences = bool(
+        entry.data.get(
+            CONF_AUTO_INSTALL_SENTENCES,
+            CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE,
+        )
+    )
+    if auto_install_sentences:
+        _LOGGER.debug("User allowed auto managing sentences : removing installed custom_sentences.")
+        await hass.async_add_executor_job(uninstall_sentences, hass)
+    else:
+        _LOGGER.debug("Auto management of sentences disabled : keeping custom_sentences files.")

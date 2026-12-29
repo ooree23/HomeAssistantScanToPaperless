@@ -12,6 +12,8 @@ CONF_PAPERLESS_HOST = "paperless_host"
 CONF_PAPERLESS_PORT = "paperless_port"
 CONF_PAPERLESS_SSL = "paperless_ssl"
 CONF_CONTENT_TYPE = "content_type"
+CONF_AUTO_INSTALL_SENTENCES = "auto_install_sentences"
+CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE = False
 
 CONTENT_TYPE_OPTIONS: list[str] = ["Text", "Photo", "TextAndPhoto"]
 DEFAULT_CONTENT_TYPE = "TextAndPhoto"
