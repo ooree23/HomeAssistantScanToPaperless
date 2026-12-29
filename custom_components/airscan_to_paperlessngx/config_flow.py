@@ -25,6 +25,8 @@ from .const import (
     CONF_PAPERLESS_SSL,
     CONF_SCANNER_HOST,
     CONF_SCANNER_TRACKER,
+    CONF_AUTO_INSTALL_SENTENCES,
+    CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE,
     CONTENT_TYPE_OPTIONS,
     DEFAULT_CONTENT_TYPE,
     DEFAULT_NAME,
@@ -142,10 +144,18 @@ def _build_config_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
         )
     ] = selector.BooleanSelector()
 
+    assist_fields: dict[Any, Any] = {
+        vol.Optional(
+            CONF_AUTO_INSTALL_SENTENCES,
+            default=data.get(CONF_AUTO_INSTALL_SENTENCES, CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE),
+        ): selector.BooleanSelector()
+    }
+
     return vol.Schema(
         {
             vol.Required("scanner"): section(vol.Schema(scanner_fields)),
             vol.Required("paperless"): section(vol.Schema(paperless_fields)),
+            vol.Required("assist"): section(vol.Schema(assist_fields)),
         }
     )
 
@@ -157,6 +167,7 @@ def _parse_and_validate_input(
     errors: dict[str, str] = {}
     scanner_data = user_input.get("scanner", {})
     paperless_data = user_input.get("paperless", {})
+    assist_data = user_input.get("assist", {})
 
     scanner_tracker = _normalize_optional_str(scanner_data.get(CONF_SCANNER_TRACKER))
     scanner_host = _normalize_optional_str(scanner_data.get(CONF_SCANNER_HOST))
@@ -166,6 +177,7 @@ def _parse_and_validate_input(
     paperless_host = _normalize_optional_str(paperless_data.get(CONF_PAPERLESS_HOST))
     api_key = str(paperless_data.get(CONF_API_KEY, "")).strip()
     content_type = _normalize_content_type(scanner_data.get(CONF_CONTENT_TYPE))
+    auto_install_sentences = bool(assist_data.get(CONF_AUTO_INSTALL_SENTENCES, DEFAULT_AUTO_INSTALL_SENTENCES))
 
     try:
         port = int(paperless_data.get(CONF_PAPERLESS_PORT, DEFAULT_PAPERLESS_PORT))
@@ -199,6 +211,7 @@ def _parse_and_validate_input(
         CONF_SCANNER_HOST: scanner_host,
         CONF_PAPERLESS_SERVER_TRACKER: paperless_tracker,
         CONF_PAPERLESS_HOST: paperless_host,
+        CONF_AUTO_INSTALL_SENTENCES: auto_install_sentences
     }
     return {}, parsed
 
@@ -214,6 +227,7 @@ def _build_entry_data(
     data[CONF_PAPERLESS_PORT] = parsed[CONF_PAPERLESS_PORT]
     data[CONF_PAPERLESS_SSL] = parsed[CONF_PAPERLESS_SSL]
     data[CONF_CONTENT_TYPE] = parsed[CONF_CONTENT_TYPE]
+    data[CONF_AUTO_INSTALL_SENTENCES] = parsed[CONF_AUTO_INSTALL_SENTENCES]
 
     for key in (
             CONF_SCANNER_TRACKER,

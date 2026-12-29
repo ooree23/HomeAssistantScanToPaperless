@@ -35,6 +35,75 @@
               "api_key": "Jeton d'authentification généré dans Paperless-ngx.",
               "paperless_port": "Port d'écoute du serveur (8000 par défaut)."
             }
+          },
+          "assist": {
+            "name": "Assist",
+            "description": "Cette intégration supporte Assist, pour demander un scan vers paperless par la voix ou texte. Vous pouvez choisir si vous voulez installer automatiquement les phrases de reconnaissance Assist. Si vous acceptez, les phrases seront installées et mises à jour automatiquement (écrasant la précédente version), et supprimées automatiquement à la désinstallation de cette intégration.",
+            "data": {
+              "auto_install_sentences": "Installer et gérer automatiquement les phrases"
+            },
+            "data_description": {
+              "auto_install_sentences": "Vous pourrez modifier ce choix ultérieurement"
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "invalid_api_key": "Clé API invalide",
+      "invalid_port": "Port invalide",
+      "missing_printer_target": "Renseignez un tracker ou une IP/domaine pour le scanner",
+      "both_printer_set": "Renseignez soit un tracker, soit une IP/domaine pour le scanner (pas les deux)",
+      "missing_paperless_target": "Renseignez un tracker ou une IP/domaine pour Paperless-ngx",
+      "both_paperless_set": "Renseignez soit un tracker, soit une IP/domaine pour Paperless-ngx (pas les deux)"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "AirScan vers Paperless-ngx",
+        "description": "Re-configurez votre scanner eSCL et votre serveur Paperless-ngx. Pour chaque équipement, renseignez soit un tracker, soit une adresse IP ou un domaine.",
+        "sections": {
+          "scanner": {
+            "name": "Scanner (eSCL)",
+            "description": "Renseignez un seul des deux champs d'adresse ci-dessous.",
+            "data": {
+              "scanner_tracker": "Tracker du scanner",
+              "scanner_host": "IP ou domaine du scanner",
+              "content_type": "Type de contenu"
+            },
+            "data_description": {
+              "scanner_tracker": "Optionnel si une IP ou un domaine est renseigné.",
+              "scanner_host": "Exemple : 192.168.1.50 ou scanner.local",
+              "content_type": "Valeur eSCL ContentType envoyée dans les paramètres de scan (Text, Photo ou TextAndPhoto)."
+            }
+          },
+          "paperless": {
+            "name": "Serveur Paperless-ngx",
+            "description": "Renseignez un seul des deux champs d'adresse ci-dessous.",
+            "data": {
+              "paperless_server_tracker": "Tracker du serveur Paperless-ngx",
+              "paperless_host": "IP ou domaine du serveur Paperless-ngx",
+              "api_key": "Clé API",
+              "paperless_port": "Port",
+              "paperless_ssl": "Utiliser HTTPS (SSL)"
+            },
+            "data_description": {
+              "paperless_server_tracker": "Optionnel si une IP ou un domaine est renseigné.",
+              "paperless_host": "Exemple : 192.168.1.100 ou paperless.mondomaine.fr",
+              "api_key": "Jeton d'authentification généré dans Paperless-ngx.",
+              "paperless_port": "Port d'écoute du serveur (8000 par défaut)."
+            }
+          },
+          "assist": {
+            "name": "Assist",
+            "description": "Cette intégration supporte Assist, pour demander un scan vers paperless par la voix ou texte. Vous pouvez choisir si vous voulez installer automatiquement les phrases de reconnaissance Assist. Si vous acceptez, les phrases seront installées et mises à jour automatiquement (écrasant la précédente version), et supprimées automatiquement à la désinstallation de cette intégration.",
+            "data": {
+              "auto_install_sentences": "Installer et gérer automatiquement les phrases"
+            },
+            "data_description": {
+              "auto_install_sentences": "Vous pourrez modifier ce choix ultérieurement"
+            }
           }
         }
       }

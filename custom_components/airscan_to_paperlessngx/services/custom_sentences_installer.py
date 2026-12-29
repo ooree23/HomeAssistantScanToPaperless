@@ -32,9 +32,9 @@ def _get_file_hash(filename):
 # Renvoie True si un redémarrage est nécessaire à cause d'un changement de phrases assist.
 # Si des mises à jour ont étén faites, mais Assist a rechargé, on renvoie False car pas besoin de restart.
 def install_sentences(hass: HomeAssistant) -> bool :
-    _LOGGER.debug("Checking for Recalbox custom_sentences (re)installation...")
+    _LOGGER.debug("Checking for <integration> custom_sentences (re)installation...")
     """Copie récursivement les sentences du composant vers le dossier système de HA."""
-    # Chemin source : /config/custom_components/recalbox/sentences
+    # Chemin source : /config/custom_components/<integration>/sentences
     source_root = hass.config.path("custom_components", DOMAIN, "custom_sentences")
     # Chemin destination : /config/custom_sentences
     dest_root = hass.config.path("custom_sentences")
