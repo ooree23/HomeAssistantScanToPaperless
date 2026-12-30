@@ -596,6 +596,15 @@ async def async_remove_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> 
     if auto_install_sentences:
         _LOGGER.debug("User allowed auto managing sentences : removing installed custom_sentences.")
         await async_uninstall_sentences(hass)
-        runtime._notify_state_changed()
     else:
         _LOGGER.debug("Auto management of sentences disabled : keeping custom_sentences files.")
+
+    entry_store: Store[dict[str, int]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}_{entry.entry_id}")
+    await entry_store.async_remove()
+
+    remaining_entries = [
+        e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id
+    ]
+    if not remaining_entries:
+        sentence_store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}_sentences")
+        await sentence_store.async_remove()
