@@ -195,11 +195,5 @@
       "name": "Réessayer les envois en attente",
       "description": "Renvoie vers Paperless-ngx les PDF enregistrés en file d'attente locale."
     }
-  },
-  "custom_sentences": {
-    "notes": {
-      "auto_update_disabled": "Mise à jour automatique désactivée dans la configuration. Le fichier n'est pas mis à jour automatiquement.",
-      "custom_modification_detected": "Modification personnalisée détectée sur le fichier existant (le contenu diffère du dernier hash installé par l'intégration). Vous pouvez focer la mise à jour et écraser vos modifications."
-    }
   }
 }

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-import os
 from typing import Any
 
 from homeassistant.components.update import UpdateEntity, UpdateEntityFeature
@@ -14,7 +12,6 @@ from . import AirScanConfigEntry, ScanToPaperlessRuntime, signal_state_updated
 from .const import (
     CONF_AUTO_INSTALL_SENTENCES,
     CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE,
-    DOMAIN,
 )
 from .services.custom_sentences_installer import (
     SentenceFileStatus,
@@ -22,6 +19,39 @@ from .services.custom_sentences_installer import (
     async_install_sentences,
 )
 
+_SENTENCE_REASON_NOTES: dict[str, dict[str, str]] = {
+    "fr": {
+        "auto_update_disabled": (
+            "Mise à jour automatique désactivée dans la configuration. "
+            "Le fichier n'est pas mis à jour automatiquement."
+        ),
+        "custom_modification_detected": (
+            "Modification personnalisée détectée sur le fichier existant "
+            "(le contenu diffère du dernier hash installé par l'intégration). "
+            "Vous pouvez forcer la mise à jour et écraser vos modifications."
+        ),
+    },
+    "en": {
+        "auto_update_disabled": (
+            "Automatic update is disabled in the integration options. "
+            "The file is not updated automatically."
+        ),
+        "custom_modification_detected": (
+            "Custom modification detected on the existing file "
+            "(its content differs from the last hash installed by the integration). "
+            "You can force update to override your own changes, that will be lost."
+        ),
+    },
+}
+
+
+def _get_sentence_reason_text(lang: str | None, reason: str | None) -> str | None:
+    """Retourne le texte d'explication d'une raison (FR ou EN par défaut)."""
+    if not reason:
+        return None
+    lang_code = (lang or "en").lower().replace("_", "-").split("-", 1)[0]
+    bucket = _SENTENCE_REASON_NOTES.get(lang_code, _SENTENCE_REASON_NOTES["en"])
+    return bucket.get(reason, reason)
 
 async def async_setup_entry(
         hass: HomeAssistant,
@@ -56,36 +86,6 @@ async def async_setup_entry(
     )
 
 
-def _load_sentence_reason_translations(
-        hass: HomeAssistant, lang: str | None
-) -> dict[str, str]:
-    """Charge les traductions des notes depuis translations/<lang>.json avec repli sur en.json."""
-    translations_dir = hass.config.path("custom_components", DOMAIN, "translations")
-    candidates: list[str] = []
-
-    if lang:
-        normalized = lang.lower().replace("_", "-")
-        candidates.append(normalized)
-        if "-" in normalized:
-            candidates.append(normalized.split("-", 1)[0])
-
-    if "en" not in candidates:
-        candidates.append("en")
-
-    for code in candidates:
-        file_path = os.path.join(translations_dir, f"{code}.json")
-        if not os.path.isfile(file_path):
-            continue
-        try:
-            with open(file_path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            notes_map = data.get("custom_sentences", {}).get("notes")
-            if isinstance(notes_map, dict):
-                return {str(k): str(v) for k, v in notes_map.items()}
-        except (OSError, json.JSONDecodeError):
-            continue
-
-    return {}
 
 
 class AssistSentencesUpdateEntity(UpdateEntity):
@@ -137,15 +137,6 @@ class AssistSentencesUpdateEntity(UpdateEntity):
         """Rafraîchit l'état quand le runtime signale un changement."""
         self.hass.async_create_task(self._refresh_statuses())
 
-    def _translate_reason(self, reason: str | None) -> str | None:
-        """Traduit une clé de raison depuis translations/<lang>.json."""
-        if not reason:
-            return None
-        translations = _load_sentence_reason_translations(
-            self.hass, self.hass.config.language
-        )
-        return translations.get(reason, reason)
-
     async def _refresh_statuses(self) -> None:
         """Recharge les hashes et statuts des fichiers pour cette langue."""
         self._auto_install_enabled = bool(
@@ -181,7 +172,7 @@ class AssistSentencesUpdateEntity(UpdateEntity):
         for st in self._statuses:
             parts: list[str] = [f"**{st.file_name}**"]
 
-            translated = self._translate_reason(st.reason) if st.has_diff else None
+            translated = _get_sentence_reason_text(self.hass.config.language, st.reason) if st.has_diff else None
             if translated:
                 parts.append(f"> ⚠️ {translated}")
 
