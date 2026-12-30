@@ -59,7 +59,10 @@ from .const import (
     STORAGE_VERSION,
 )
 from .intent import async_setup_intents
-from .services.custom_sentences_installer import install_sentences, uninstall_sentences
+from .services.custom_sentences_installer import (
+    async_install_sentences,
+    async_uninstall_sentences,
+)
 from .services.escl_client import (
     DEFAULT_ESCL_VERSION,
     EsclScannerClient,
@@ -68,7 +71,14 @@ from .services.paperless_client import PaperlessClient
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = [Platform.BUTTON, Platform.SENSOR, Platform.IMAGE, Platform.SELECT]
+PLATFORMS: list[Platform] = [
+    Platform.BUTTON,
+    Platform.SENSOR,
+    Platform.IMAGE,
+    Platform.SELECT,
+    Platform.UPDATE,
+    Platform.SWITCH,
+]
 
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
 ATTR_DELAY_SECONDS = "delay_seconds"
@@ -415,6 +425,11 @@ class ScanToPaperlessRuntime:
 type AirScanConfigEntry = ConfigEntry[ScanToPaperlessRuntime]
 
 
+async def _async_reload_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> None:
+    """Reload config entry when configuration data changes."""
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
 def _resolve_target_runtimes(
         hass: HomeAssistant, entry_id: str | None
 ) -> list[ScanToPaperlessRuntime]:
@@ -524,6 +539,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
         total_sent=int(saved_data.get("total_sent", 0)),
     )
     entry.runtime_data = runtime
+    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     await paperless_client.async_refresh_pending_count()
 
     await runtime.async_refresh_tracker_info()
@@ -562,15 +578,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
     )
 
     """Install sentences only if user required it"""
-    auto_install_sentences = bool(entry.data.get(CONF_AUTO_INSTALL_SENTENCES, CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE))
+    auto_install_sentences = bool(
+        entry.data.get(
+            CONF_AUTO_INSTALL_SENTENCES,
+            CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE,
+        )
+    )
     if auto_install_sentences:
         _LOGGER.debug("User allowed auto installing sentences")
-        needs_restart = await hass.async_add_executor_job(install_sentences, hass)
+        needs_restart = await async_install_sentences(hass)
         hass.data.setdefault(DOMAIN, {}).setdefault("global", {})[
             "needs_restart"
         ] = needs_restart
     else:
         _LOGGER.debug("User didn't allow auto installing sentences")
+    runtime._notify_state_changed()
 
     return True
 
@@ -589,7 +611,25 @@ async def async_remove_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> 
         )
     )
     if auto_install_sentences:
-        _LOGGER.debug("User allowed auto managing sentences : removing installed custom_sentences.")
-        await hass.async_add_executor_job(uninstall_sentences, hass)
+        _LOGGER.debug(
+            "User allowed auto managing sentences : removing installed custom_sentences."
+        )
+        await async_uninstall_sentences(hass)
     else:
-        _LOGGER.debug("Auto management of sentences disabled : keeping custom_sentences files.")
+        _LOGGER.debug(
+            "Auto management of sentences disabled : keeping custom_sentences files."
+        )
+
+    entry_store: Store[dict[str, int]] = Store(
+        hass, STORAGE_VERSION, f"{DOMAIN}_{entry.entry_id}"
+    )
+    await entry_store.async_remove()
+
+    remaining_entries = [
+        e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id
+    ]
+    if not remaining_entries:
+        sentence_store: Store[dict[str, Any]] = Store(
+            hass, STORAGE_VERSION, f"{DOMAIN}_sentences"
+        )
+        await sentence_store.async_remove()

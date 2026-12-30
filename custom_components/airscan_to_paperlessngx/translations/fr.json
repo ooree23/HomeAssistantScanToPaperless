@@ -97,7 +97,7 @@
           },
           "assist": {
             "name": "Assist",
-            "description": "Cette intégration supporte Assist, pour demander un scan vers paperless par la voix ou texte. Vous pouvez choisir si vous voulez installer automatiquement les phrases de reconnaissance Assist. Si vous acceptez, les phrases seront installées et mises à jour automatiquement (écrasant la précédente version), et supprimées automatiquement à la désinstallation de cette intégration.",
+            "description": "Cette intégration supporte Assist, pour demander un scan vers paperless par la voix ou texte. Vous pouvez choisir si vous voulez installer automatiquement les phrases de reconnaissance Assist. Si vous acceptez, les phrases seront installées et mises à jour automatiquement, et supprimées automatiquement à la désinstallation de cette intégration.",
             "data": {
               "auto_install_sentences": "Installer et gérer automatiquement les phrases"
             },
@@ -164,6 +164,16 @@
       "scan_pages": {
         "name": "Scanner {pages} page(s)"
       }
+    },
+    "update": {
+      "sentences_assist": {
+        "name": "Phrases Assist ({lang})"
+      }
+    },
+    "switch": {
+      "auto_install_sentences": {
+        "name": "Phrases Assist : installation automatique"
+      }
     }
   },
   "services": {
@@ -184,6 +194,12 @@
     "retry_pending": {
       "name": "Réessayer les envois en attente",
       "description": "Renvoie vers Paperless-ngx les PDF enregistrés en file d'attente locale."
+    }
+  },
+  "custom_sentences": {
+    "notes": {
+      "auto_update_disabled": "Mise à jour automatique désactivée dans la configuration. Le fichier n'est pas mis à jour automatiquement.",
+      "custom_modification_detected": "Modification personnalisée détectée sur le fichier existant (le contenu diffère du dernier hash installé par l'intégration). Vous pouvez focer la mise à jour et écraser vos modifications."
     }
   }
 }
