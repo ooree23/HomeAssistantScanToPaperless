@@ -53,11 +53,12 @@ or simply click on this button :
 2. Fill out the form, with the two trackers (or IP or domain), the API key for Paperless-ngx, and its port.
   > [!WARNING]
   > If you want to use voice/text Assist, there are two options:
-  > - Let the integration auto install/update/remove the sentences (by turning ON the option) : it would erase any custom edit on every restart
-  > - Or manually install/customize the sentences from `/config/custom_components/airscan_to_paperlessngx/custom_sentences/<lang>/airscan_to_paperlessngx.yaml` to `/config/custom_sentences/airscan_to_paperlessngx/sentences/<lang>/airscan_to_paperlessngx.yaml`
+  > - Let the integration auto install/update/remove the sentences (by turning ON the option).  
+  >   Any custom edit will stay untouched (you would need to remove your custom `airscan_to_paperlessngx.yaml` file to let the integration auto manage it).
+  > - Or manually install/customize the sentences from `/config/custom_components/airscan_to_paperlessngx/custom_sentences/<lang>/airscan_to_paperlessngx.yaml` to `/config/custom_sentences/<lang>/airscan_to_paperlessngx.yaml`
 3. You're done, you can start a scan (with buttons, or voice intent) ! It will create (pages merged) PDFs, and try to send this new PDF to Paperless.
   > [!TIP]
-  > If Paperless-ngx is down or rejets the document, the PDF is stored in `config\airscan_to_paperlessngx\pending_scans` for later retries.
+  > If Paperless-ngx is down or rejects the document, the PDF is stored in `config/airscan_to_paperlessngx/pending_scans` for later retries.
 
 
 ## Devices, sensors, dashboard
