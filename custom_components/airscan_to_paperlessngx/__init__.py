@@ -182,8 +182,8 @@ class ScanToPaperlessRuntime:
         connections: set[tuple[str, str]] = set()
         if self.printer_mac:
             connections.add((dr.CONNECTION_NETWORK_MAC, self.printer_mac.lower()))
-        if self.paperless_server_mac:
-            connections.add((dr.CONNECTION_NETWORK_MAC, self.paperless_server_mac.lower()))
+        # if self.paperless_server_mac:
+        #    connections.add((dr.CONNECTION_NETWORK_MAC, self.paperless_server_mac.lower()))
 
         return DeviceInfo(
             identifiers={(DOMAIN, self.entry_id)},
