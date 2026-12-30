@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-
 from typing import Any
 
 from homeassistant.components.update import UpdateEntity, UpdateEntityFeature
@@ -29,14 +28,17 @@ async def async_setup_entry(
         entry: AirScanConfigEntry,
         async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Configure les entités update de diagnostic par langue pour les sentences Assist."""
-    runtime = entry.runtime_data
+    """Configure les entités update de config par langue pour les sentences Assist."""
     auto_install = bool(
         entry.data.get(
             CONF_AUTO_INSTALL_SENTENCES,
             CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE,
         )
     )
+    if not auto_install:
+        return
+
+    runtime = entry.runtime_data
     statuses_by_lang = await async_get_sentences_status(
         hass, auto_install_enabled=auto_install
     )
@@ -52,7 +54,6 @@ async def async_setup_entry(
         )
         for lang, statuses in sorted(statuses_by_lang.items())
     )
-
 
 
 def _load_sentence_reason_translations(
@@ -86,12 +87,14 @@ def _load_sentence_reason_translations(
 
     return {}
 
-class AssistSentencesUpdateEntity(UpdateEntity):
-    """Entité update de diagnostic suivant l'état des sentences Assist pour une langue."""
 
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
+class AssistSentencesUpdateEntity(UpdateEntity):
+    """Entité update de config suivant l'état des sentences Assist pour une langue."""
+
+    _attr_entity_category = EntityCategory.CONFIG
     _attr_has_entity_name = True
     _attr_supported_features = UpdateEntityFeature.INSTALL
+    _attr_translation_key = "sentences_assist"
 
     def __init__(
             self,
@@ -109,7 +112,6 @@ class AssistSentencesUpdateEntity(UpdateEntity):
         self._lang = lang
         self._statuses: list[SentenceFileStatus] = initial_statuses
         self._auto_install_enabled = auto_install_enabled
-        self._attr_name = f"Sentences Assist {lang}"
         self._attr_unique_id = f"{entry.entry_id}_sentences_update_{lang}"
         self._attr_device_info = runtime.get_device_info()
 
@@ -124,6 +126,11 @@ class AssistSentencesUpdateEntity(UpdateEntity):
             )
         )
         await self._refresh_statuses()
+
+    @property
+    def translation_placeholders(self) -> dict[str, str]:
+        """Expose le code langue pour le nom traduit."""
+        return {"lang": self._lang}
 
     @callback
     def _handle_runtime_update(self) -> None:

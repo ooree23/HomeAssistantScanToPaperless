@@ -164,6 +164,16 @@
       "scan_pages": {
         "name": "Scanner {pages} page(s)"
       }
+    },
+    "update": {
+      "sentences_assist": {
+        "name": "Phrases Assist ({lang})"
+      }
+    },
+    "switch": {
+      "auto_install_sentences": {
+        "name": "Phrases Assist : installation automatique"
+      }
     }
   },
   "services": {

@@ -77,6 +77,7 @@ PLATFORMS: list[Platform] = [
     Platform.IMAGE,
     Platform.SELECT,
     Platform.UPDATE,
+    Platform.SWITCH,
 ]
 
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
@@ -424,6 +425,11 @@ class ScanToPaperlessRuntime:
 type AirScanConfigEntry = ConfigEntry[ScanToPaperlessRuntime]
 
 
+async def _async_reload_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> None:
+    """Reload config entry when configuration data changes."""
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
 def _resolve_target_runtimes(
         hass: HomeAssistant, entry_id: str | None
 ) -> list[ScanToPaperlessRuntime]:
@@ -533,6 +539,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
         total_sent=int(saved_data.get("total_sent", 0)),
     )
     entry.runtime_data = runtime
+    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     await paperless_client.async_refresh_pending_count()
 
     await runtime.async_refresh_tracker_info()
@@ -571,7 +578,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
     )
 
     """Install sentences only if user required it"""
-    auto_install_sentences = bool(entry.data.get(CONF_AUTO_INSTALL_SENTENCES, CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE))
+    auto_install_sentences = bool(
+        entry.data.get(
+            CONF_AUTO_INSTALL_SENTENCES,
+            CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE,
+        )
+    )
     if auto_install_sentences:
         _LOGGER.debug("User allowed auto installing sentences")
         needs_restart = await async_install_sentences(hass)
@@ -592,19 +604,32 @@ async def async_unload_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> 
 
 async def async_remove_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> None:
     """Handle removal of a config entry."""
-    auto_install_sentences = bool(entry.data.get(CONF_AUTO_INSTALL_SENTENCES, CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE))
+    auto_install_sentences = bool(
+        entry.data.get(
+            CONF_AUTO_INSTALL_SENTENCES,
+            CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE,
+        )
+    )
     if auto_install_sentences:
-        _LOGGER.debug("User allowed auto managing sentences : removing installed custom_sentences.")
+        _LOGGER.debug(
+            "User allowed auto managing sentences : removing installed custom_sentences."
+        )
         await async_uninstall_sentences(hass)
     else:
-        _LOGGER.debug("Auto management of sentences disabled : keeping custom_sentences files.")
+        _LOGGER.debug(
+            "Auto management of sentences disabled : keeping custom_sentences files."
+        )
 
-    entry_store: Store[dict[str, int]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}_{entry.entry_id}")
+    entry_store: Store[dict[str, int]] = Store(
+        hass, STORAGE_VERSION, f"{DOMAIN}_{entry.entry_id}"
+    )
     await entry_store.async_remove()
 
     remaining_entries = [
         e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id
     ]
     if not remaining_entries:
-        sentence_store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}_sentences")
+        sentence_store: Store[dict[str, Any]] = Store(
+            hass, STORAGE_VERSION, f"{DOMAIN}_sentences"
+        )
         await sentence_store.async_remove()
