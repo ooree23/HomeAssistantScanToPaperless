@@ -54,7 +54,7 @@ or simply click on this button :
   > [!WARNING]
   > If you want to use voice/text Assist, there are two options:
   > - Let the integration auto install/update/remove the sentences (by turning ON the option).  
-  >   Any custom edit will stay untouched (you would need to remove your custom `airscan_to_paperlessngx.yaml` file to let the integration auto manage it).
+  >   Any custom edit will stay untouched (but an update entity will ask you if you want to update to the integration version - you can ignore it, or accept to override your version to the integration one).
   > - Or manually install/customize the sentences from `/config/custom_components/airscan_to_paperlessngx/custom_sentences/<lang>/airscan_to_paperlessngx.yaml` to `/config/custom_sentences/<lang>/airscan_to_paperlessngx.yaml`
 3. You're done, you can start a scan (with buttons, or voice intent) ! It will create (pages merged) PDFs, and try to send this new PDF to Paperless.
   > [!TIP]
