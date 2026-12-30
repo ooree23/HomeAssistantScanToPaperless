@@ -3,7 +3,7 @@ intents:
   AirScanScanDocument:
     data:
       - sentences:
-          - "[please] [can you] (start | launch | run | do) a scan of [(my | the | those | this)] (document | documents | paper | papers) [of {pages_count} (page | pages)] [to paperless] [NGX]"
+          - "[please] [can you] [please] (start | launch | run | do) a scan of [(my | the | those | this)] (document | documents | paper | papers) [of {pages_count} (page | pages)] [to paperless] [NGX]"
           - "(scan | send) [(my | the | those | this) (document | documents | paper | papers)] [of {pages_count} (page | pages | paper | papers)] [to paperless] [NGX]"
 lists:
   pages_count:

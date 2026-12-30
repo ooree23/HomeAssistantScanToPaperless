@@ -3,7 +3,7 @@ intents:
   AirScanScanDocument:
     data:
       - sentences:
-          - "([est-ce que] tu peux [me] (faire | lancer) | lance | fais | fais-moi) un (scan | scanne) [(de ce | du | de mon | des | de mes | de la | de ma) (document | documents | courrier | papier | papiers | feuille | feuilles)] [de {pages_count} (page | pages | feuille | feuilles)] [(vers | à) paperless] [NGX] [s'il te plait]"
+          - "(([est-ce que] tu peux | peux-tu) [me] (faire | lancer) | lance | fais | fais-moi) un (scan | scanne) [(de ce | du | de mon | des | de mes | de la | de ma) (document | documents | courrier | papier | papiers | feuille | feuilles)] [de {pages_count} (page | pages | feuille | feuilles)] [(vers | à) paperless] [NGX] [s'il te plait]"
           - "(scanne | scan | envoie | numérise) {pages_count} (page | pages | feuille | feuilles) [(vers|à) paperless] [NGX] [s'il te plait]"
           - "(scanne | scan | envoie | numérise) (mon|un|ce|le) (document | courrier | papier) [(vers | à) paperless] [NGX] [s'il te plait]"
           - "(scanne | scan | envoie | numérise) (mon|un|ce|le) (document | courrier | papier) de {pages_count} (page | pages | feuille | feuilles) [(vers | à) paperless] [NGX] [s'il te plait]"
