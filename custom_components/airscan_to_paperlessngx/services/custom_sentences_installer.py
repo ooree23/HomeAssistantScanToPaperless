@@ -13,6 +13,10 @@ from homeassistant.helpers.storage import Store
 
 from ..const import DOMAIN, STORAGE_VERSION
 
+import asyncio
+
+_INSTALL_LOCKS: dict[str, asyncio.Lock] = {}
+
 # by Aurélien Tomassini - ooree23
 # Tools : installer les custom_sentences
 
@@ -289,6 +293,18 @@ async def async_get_sentences_status(
         auto_install_enabled,
     )
 
+def _reload_conversation_sync(hass: HomeAssistant) -> bool:
+    """Recharge les phrases Assist de façon synchrone (comme dans OLD)."""
+    try:
+        hass.services.call("conversation", "reload", blocking=True)
+        _LOGGER.info("Les phrases Assist ont été rechargées avec succès.")
+        return True
+    except Exception as e:
+        _LOGGER.warning(
+            "Impossible de rafraîchir automatiquement les phrases Assist (%s). Redémarrage nécessaire.",
+            e,
+        )
+        return False
 
 async def async_install_sentences(
         hass: HomeAssistant,
@@ -323,16 +339,7 @@ async def async_install_sentences(
         _LOGGER.info("Pas de mise à jour nécessaire des phrases Assist")
         return False
 
-    try:
-        await hass.services.call("conversation", "reload", blocking=False)
-        _LOGGER.info("Les phrases Assist ont été rechargées avec succès.")
-        return False
-    except Exception as e:
-        _LOGGER.warning(
-            "Impossible de rafraîchir automatiquement les phrases Assist (%s). Redémarrage nécessaire.",
-            e,
-        )
-        return True
+    return not await hass.async_add_executor_job(_reload_conversation_sync, hass)
 
 
 async def async_uninstall_sentences(hass: HomeAssistant) -> bool:
@@ -357,10 +364,6 @@ async def async_uninstall_sentences(hass: HomeAssistant) -> bool:
         await store.async_save({"files": remaining_records})
 
     if removed_any_file:
-        try:
-            hass.services.call("conversation", "reload", blocking=True)
-            _LOGGER.info("Phrases Assist rechargées après suppression.")
-        except Exception as e:
-            _LOGGER.warning("Impossible de recharger Assist automatiquement : %s", e)
+        await hass.async_add_executor_job(_reload_conversation_sync, hass)
 
     return removed_any_file
