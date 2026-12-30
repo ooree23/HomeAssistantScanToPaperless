@@ -97,7 +97,7 @@
           },
           "assist": {
             "name": "Assist",
-            "description": "This integration supports Assist to request a scan to Paperless by voice or text. You can choose whether to automatically install Assist recognition sentences. If you accept, sentences will be installed and updated automatically (overwriting the previous version), and automatically removed when uninstalling this integration.",
+            "description": "This integration supports Assist to request a scan to Paperless by voice or text. You can choose whether to automatically install Assist recognition sentences. If you accept, sentences will be installed and updated automatically, and automatically removed when uninstalling this integration.",
             "data": {
               "auto_install_sentences": "Automatically install and manage sentences"
             },
@@ -184,6 +184,12 @@
     "retry_pending": {
       "name": "Retry pending uploads",
       "description": "Resends locally queued PDFs to Paperless-ngx."
+    }
+  },
+  "custom_sentences": {
+    "notes": {
+      "auto_update_disabled": "Automatic update is disabled in the integration options. The file is not updated automatically.",
+      "custom_modification_detected": "Custom modification detected on the existing file (its content differs from the last hash installed by the integration). You can force update to override your own changes, that will be lost."
     }
   }
 }

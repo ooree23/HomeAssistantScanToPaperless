@@ -59,7 +59,10 @@ from .const import (
     STORAGE_VERSION,
 )
 from .intent import async_setup_intents
-from .services.custom_sentences_installer import install_sentences, uninstall_sentences
+from .services.custom_sentences_installer import (
+    async_install_sentences,
+    async_uninstall_sentences,
+)
 from .services.escl_client import (
     DEFAULT_ESCL_VERSION,
     EsclScannerClient,
@@ -68,7 +71,13 @@ from .services.paperless_client import PaperlessClient
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = [Platform.BUTTON, Platform.SENSOR, Platform.IMAGE, Platform.SELECT]
+PLATFORMS: list[Platform] = [
+    Platform.BUTTON,
+    Platform.SENSOR,
+    Platform.IMAGE,
+    Platform.SELECT,
+    Platform.UPDATE,
+]
 
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
 ATTR_DELAY_SECONDS = "delay_seconds"
@@ -565,12 +574,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> b
     auto_install_sentences = bool(entry.data.get(CONF_AUTO_INSTALL_SENTENCES, CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE))
     if auto_install_sentences:
         _LOGGER.debug("User allowed auto installing sentences")
-        needs_restart = await hass.async_add_executor_job(install_sentences, hass)
+        needs_restart = await async_install_sentences(hass)
         hass.data.setdefault(DOMAIN, {}).setdefault("global", {})[
             "needs_restart"
         ] = needs_restart
     else:
         _LOGGER.debug("User didn't allow auto installing sentences")
+    runtime._notify_state_changed()
 
     return True
 
@@ -582,14 +592,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> 
 
 async def async_remove_entry(hass: HomeAssistant, entry: AirScanConfigEntry) -> None:
     """Handle removal of a config entry."""
-    auto_install_sentences = bool(
-        entry.data.get(
-            CONF_AUTO_INSTALL_SENTENCES,
-            CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE,
-        )
-    )
+    auto_install_sentences = bool(entry.data.get(CONF_AUTO_INSTALL_SENTENCES, CONF_AUTO_INSTALL_SENTENCES_DEFAULT_VALUE))
     if auto_install_sentences:
         _LOGGER.debug("User allowed auto managing sentences : removing installed custom_sentences.")
-        await hass.async_add_executor_job(uninstall_sentences, hass)
+        await async_uninstall_sentences(hass)
+        runtime._notify_state_changed()
     else:
         _LOGGER.debug("Auto management of sentences disabled : keeping custom_sentences files.")
